@@ -164,20 +164,22 @@ class GroupChatViewModel : ViewModel() {
         val agent = agentManager.createTaskAgent(isPersistent = false)
         activeAgent = agent
 
-        val approver = Approver { request ->
-            suspendCancellableCoroutine { cont ->
-                approvalContinuation = cont
-                _uiState.update {
-                    it.copy(
-                        pendingApproval = request,
-                        pendingApprovalBotName = bot.name,
-                    )
-                }
-                cont.invokeOnCancellation {
-                    if (approvalContinuation === cont) {
-                        approvalContinuation = null
+        val approver = object : Approver {
+            override suspend fun decide(request: ApprovalRequest): ApprovalDecision {
+                return suspendCancellableCoroutine { cont ->
+                    approvalContinuation = cont
+                    _uiState.update {
+                        it.copy(
+                            pendingApproval = request,
+                            pendingApprovalBotName = bot.name,
+                        )
                     }
-                    _uiState.update { it.copy(pendingApproval = null, pendingApprovalBotName = null) }
+                    cont.invokeOnCancellation {
+                        if (approvalContinuation === cont) {
+                            approvalContinuation = null
+                        }
+                        _uiState.update { it.copy(pendingApproval = null, pendingApprovalBotName = null) }
+                    }
                 }
             }
         }

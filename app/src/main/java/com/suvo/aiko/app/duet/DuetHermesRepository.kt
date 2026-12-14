@@ -3,7 +3,12 @@ package com.suvo.aiko.app.duet
 import com.suvo.aiko.app.bots.AikoBotRepository
 import com.suvo.aiko.logging.Logger
 import com.suvo.aiko.repo.XRepo
-import com.suvo.aiko.xposed.api.util.ContextProvider
+import com.suvo.aiko.business.application.ApplicationService
+import com.suvo.aiko.service.requireService
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,6 +32,9 @@ object DuetHermesRepository {
     }
 
     private val lock = Any()
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private fun appFilesDir(): File = requireService<ApplicationService>().getApplication().filesDir
 
     private val starterMemories = listOf(
         HermesMemoryEntry(
@@ -104,7 +112,7 @@ object DuetHermesRepository {
         if (hydrated) return
         synchronized(lock) {
             if (hydrated) return
-            val dir = runCatching { ContextProvider.appContext.filesDir }.getOrNull() ?: return
+            val dir = runCatching { appFilesDir() }.getOrNull() ?: return
             runCatching {
                 File(dir, MEMORIES_FILE).takeIf { it.exists() }?.let { f ->
                     val env = json.decodeFromString<MemoriesEnvelope>(f.readText())
@@ -353,16 +361,18 @@ object DuetHermesRepository {
                 appendLine(injected)
             }
         }.trim()
-        runCatching {
-            XRepo.savePrompt(merged)
-        }.onFailure {
-            Logger.w(LOG_TAG, "syncPromptToActiveAgent failed: ${it.message}")
+        ioScope.launch {
+            runCatching {
+                XRepo.llmConfigs.savePrompt(merged)
+            }.onFailure {
+                Logger.w(LOG_TAG, "syncPromptToActiveAgent failed: ${it.message}")
+            }
         }
     }
 
     private fun persistLocked(filename: String, payload: String) {
         runCatching {
-            val file = File(ContextProvider.appContext.filesDir, filename)
+            val file = File(appFilesDir(), filename)
             file.writeText(payload)
         }.onFailure {
             Logger.w(LOG_TAG, "persist $filename failed: ${it.message}")

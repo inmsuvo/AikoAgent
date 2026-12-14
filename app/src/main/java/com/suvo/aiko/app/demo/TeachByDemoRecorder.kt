@@ -4,7 +4,8 @@ import android.content.Context
 import android.graphics.Rect
 import android.view.accessibility.AccessibilityEvent
 import com.suvo.aiko.logging.Logger
-import com.suvo.aiko.xposed.api.util.ContextProvider
+import com.suvo.aiko.business.application.ApplicationService
+import com.suvo.aiko.service.requireService
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -81,7 +82,7 @@ object TeachByDemoRecorder {
         synchronized(lock) {
             if (hydrated) return
             runCatching {
-                val file = File(ContextProvider.appContext.filesDir, DEMOS_FILE)
+                val file = File(requireService<ApplicationService>().getApplication().filesDir, DEMOS_FILE)
                 if (file.exists()) {
                     val env = json.decodeFromString<DemosStorageEnvelope>(file.readText())
                     _savedDemos.value = env.demos
@@ -231,7 +232,7 @@ object TeachByDemoRecorder {
 
     private fun persistLocked() {
         runCatching {
-            val file = File(ContextProvider.appContext.filesDir, DEMOS_FILE)
+            val file = File(requireService<ApplicationService>().getApplication().filesDir, DEMOS_FILE)
             file.writeText(json.encodeToString(DemosStorageEnvelope(demos = _savedDemos.value)))
         }.onFailure {
             Logger.w(LOG_TAG, "persist demos failed: ${it.message}")

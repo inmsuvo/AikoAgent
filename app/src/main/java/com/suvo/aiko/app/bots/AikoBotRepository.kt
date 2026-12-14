@@ -2,7 +2,12 @@ package com.suvo.aiko.app.bots
 
 import com.suvo.aiko.logging.Logger
 import com.suvo.aiko.repo.XRepo
-import com.suvo.aiko.xposed.api.util.ContextProvider
+import com.suvo.aiko.business.application.ApplicationService
+import com.suvo.aiko.service.requireService
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -24,6 +29,9 @@ object AikoBotRepository {
     }
 
     private val lock = Any()
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private fun appFilesDir(): File = requireService<ApplicationService>().getApplication().filesDir
 
     private val defaultBots = listOf(
         AikoBotProfile(
@@ -132,7 +140,7 @@ object AikoBotRepository {
         synchronized(lock) {
             if (hydrated) return
             runCatching {
-                val dir = ContextProvider.appContext.filesDir
+                val dir = appFilesDir()
                 val botsFile = File(dir, BOTS_FILE)
                 if (botsFile.exists()) {
                     val env = json.decodeFromString<BotsStorageEnvelope>(botsFile.readText())
@@ -172,10 +180,12 @@ object AikoBotRepository {
             _activeBotId.value = bot.id
             persistBotsLocked()
         }
-        runCatching {
-            XRepo.savePrompt(bot.systemPrompt)
-        }.onFailure {
-            Logger.w(LOG_TAG, "Failed to sync bot prompt to XRepo: ${it.message}")
+        ioScope.launch {
+            runCatching {
+                XRepo.llmConfigs.savePrompt(bot.systemPrompt)
+            }.onFailure {
+                Logger.w(LOG_TAG, "Failed to sync bot prompt to XRepo: ${it.message}")
+            }
         }
         return bot
     }
@@ -322,7 +332,7 @@ object AikoBotRepository {
 
     private fun persistBotsLocked() {
         runCatching {
-            val file = File(ContextProvider.appContext.filesDir, BOTS_FILE)
+            val file = File(appFilesDir(), BOTS_FILE)
             file.writeText(
                 json.encodeToString(
                     BotsStorageEnvelope(
@@ -338,7 +348,7 @@ object AikoBotRepository {
 
     private fun persistGroupsLocked() {
         runCatching {
-            val file = File(ContextProvider.appContext.filesDir, GROUPS_FILE)
+            val file = File(appFilesDir(), GROUPS_FILE)
             file.writeText(json.encodeToString(GroupsStorageEnvelope(groups = _groups.value)))
         }.onFailure {
             Logger.w(LOG_TAG, "persistGroups failed: ${it.message}")

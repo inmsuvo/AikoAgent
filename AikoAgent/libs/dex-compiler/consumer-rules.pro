@@ -1,3 +1,0 @@
--keep class com.suvo.aiko.dexcompiler.ipc.IDexCompilerService { *; }
--keep class com.suvo.aiko.dexcompiler.ipc.IDexCompilerService$* { *; }
--keep class com.suvo.aiko.dexcompiler.ipc.DexCompilerService { *; }
