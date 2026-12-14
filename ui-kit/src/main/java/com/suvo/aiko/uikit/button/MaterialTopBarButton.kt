@@ -1,0 +1,78 @@
+package com.suvo.aiko.uikit.button
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ripple
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import com.suvo.aiko.uikit.base.ThemeStyle
+import com.suvo.aiko.uikit.base.UiStylePart
+import com.suvo.aiko.uikit.base.resolvedUiStyle
+import com.suvo.aiko.uikit.motion.springSquish
+
+@Composable
+fun MaterialTopBarButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    onButtonBoundsChanged: ((Rect) -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
+    val themeStyle = resolvedUiStyle(UiStylePart.TopBarButtons)
+    val interactionSource = remember { MutableInteractionSource() }
+    val buttonSize = 48.dp
+
+    val motionModifier = if (themeStyle == ThemeStyle.Material3Expressive && enabled) {
+        Modifier.springSquish(interactionSource, targetScale = 0.92f)
+    } else {
+        Modifier
+    }
+
+    val rippleColor = MaterialTheme.colorScheme.onSurface
+
+    Box(
+        modifier = modifier
+            .padding(horizontal = 12.dp, vertical = 12.dp)
+            .then(
+                if (onButtonBoundsChanged != null) {
+                    Modifier.onGloballyPositioned { coordinates ->
+                        onButtonBoundsChanged(coordinates.boundsInRoot())
+                    }
+                } else {
+                    Modifier
+                }
+            )
+            .then(motionModifier)
+            .requiredSize(buttonSize)
+            .clip(CircleShape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(bounded = true, color = rippleColor),
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        CompositionLocalProvider(
+            LocalContentColor provides rippleColor,
+        ) {
+            content()
+        }
+    }
+}

@@ -1,0 +1,74 @@
+package com.suvo.aiko.uikit.textfield
+
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.suvo.aiko.uikit.base.ThemeStyle
+import com.suvo.aiko.uikit.base.UiStylePart
+import com.suvo.aiko.uikit.base.resolvedUiStyle
+import com.suvo.aiko.uikit.infra.LiquidGlassPresets
+import com.suvo.aiko.uikit.infra.component.LiquidTextField
+
+@Composable
+fun AikoOutlinedTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    placeholder: String? = null,
+    enabled: Boolean = true,
+    singleLine: Boolean = false,
+    minLines: Int = 1,
+    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
+    moveCursorToEndOnFocus: Boolean = false,
+    minHeight: Dp = 52.dp,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    onTextLayout: ((TextLayoutResult?) -> Unit)? = null,
+    leadingContent: (@Composable RowScope.() -> Unit)? = null,
+    trailingContent: (@Composable RowScope.() -> Unit)? = null,
+) {
+    when (resolvedUiStyle(UiStylePart.TextField)) {
+        ThemeStyle.LiquidGlass -> {
+            LiquidTextField(
+                value = value,
+                onValueChange = onValueChange,
+                placeholder = placeholder,
+                modifier = modifier,
+                enabled = enabled,
+                singleLine = singleLine,
+                minLines = minLines,
+                maxLines = maxLines,
+                moveCursorToEndOnFocus = moveCursorToEndOnFocus,
+                minHeight = minHeight,
+                visualTransformation = visualTransformation,
+                onTextLayout = onTextLayout,
+                backdrop = null,
+                glassStyle = LiquidGlassPresets.TextField,
+                leadingContent = leadingContent,
+                trailingContent = trailingContent,
+            )
+        }
+        ThemeStyle.Material3,
+        ThemeStyle.Material3Expressive -> {
+            MaterialOutlinedTextField(
+                value = value,
+                onValueChange = onValueChange,
+                placeholder = placeholder,
+                modifier = modifier,
+                enabled = enabled,
+                singleLine = singleLine,
+                minLines = minLines,
+                maxLines = maxLines,
+                moveCursorToEndOnFocus = moveCursorToEndOnFocus,
+                minHeight = minHeight,
+                visualTransformation = visualTransformation,
+                onTextLayout = onTextLayout,
+                leadingContent = leadingContent,
+                trailingContent = trailingContent,
+            )
+        }
+    }
+}

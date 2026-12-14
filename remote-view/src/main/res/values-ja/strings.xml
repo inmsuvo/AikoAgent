@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tool_permission_dialog_title">AI が操作の実行を要求しています</string>
+    <string name="tool_permission_request_intro">Aiko のツール「%1$s」が次のコマンドの実行を要求しています:</string>
+    <string name="tool_permission_matched_rule">一致したルール「%1$s」：%2$s</string>
+    <string name="tool_permission_allow">今回のみ許可</string>
+    <string name="tool_permission_deny">拒否</string>
+    <string name="floating_ball_approval_pending">操作の承認待ち (%1$s)</string>
+    <string name="floating_ball_approval_reason_unknown">要確認</string>
+    <string name="floating_ball_approval_view_details">タップして詳細を表示</string>
+    <string name="floating_ball_tool_running">%1$s を実行中</string>
+    <string name="screen_control_consent_title">画面操作権限のリクエスト</string>
+    <string name="screen_control_consent_body">Aiko が画面を操作するにはユーザー補助とオーバーレイ権限が必要です。</string>
+    <string name="screen_control_consent_agree">同意</string>
+    <string name="app_patch_consent_title">動的フックへの同意</string>
+    <string name="app_patch_consent_body">エージェントはあなたの依頼によりコードを作成し、システムアプリや Aiko 自身を含む任意のアプリに動的フックを注入します。誤ったフックは起動不能や再起動ループ、データ消失の原因になります。自己責任です。文鎮化しても責任を負いません。まず重要なデータをバックアップしてください。</string>
+    <string name="app_patch_consent_agree">同意</string>
+</resources>

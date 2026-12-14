@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tool_permission_dialog_title">AI 请求执行操作</string>
+    <string name="tool_permission_request_intro">Aiko 的工具「%1$s」请求执行以下命令：</string>
+    <string name="tool_permission_matched_rule">命中规则「%1$s」：%2$s</string>
+    <string name="tool_permission_allow">允许本次</string>
+    <string name="tool_permission_deny">拒绝</string>
+    <string name="floating_ball_approval_pending">操作待您批准 (%1$s)</string>
+    <string name="floating_ball_approval_reason_unknown">待确认</string>
+    <string name="floating_ball_approval_view_details">点击展开详情</string>
+    <string name="floating_ball_tool_running">正在运行 %1$s</string>
+    <string name="screen_control_consent_title">屏幕控制权限申请</string>
+    <string name="screen_control_consent_body">Aiko 需要开启无障碍服务与悬浮窗权限才能控制屏幕。</string>
+    <string name="screen_control_consent_agree">同意</string>
+    <string name="app_patch_consent_title">高风险授权：动态 Hook</string>
+    <string name="app_patch_consent_body">Agent 将按你的要求编写代码，并把动态 Hook 注入任意应用运行，包括系统应用与 Aiko 自身。写错的 Hook 可能让手机无法开机、陷入无限重启或丢失数据。后果自负，变砖概不负责，请先备份重要数据。</string>
+    <string name="app_patch_consent_agree">同意</string>
+</resources>

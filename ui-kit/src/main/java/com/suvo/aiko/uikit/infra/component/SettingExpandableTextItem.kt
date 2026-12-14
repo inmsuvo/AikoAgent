@@ -1,0 +1,170 @@
+package com.suvo.aiko.uikit.infra.component
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
+import com.suvo.aiko.uikit.infra.component.settings.item.SettingCardItem
+import com.suvo.aiko.uikit.infra.component.settings.item.SettingExpandableSlot
+import com.suvo.aiko.uikit.infra.component.settings.item.SettingsTokens
+import com.suvo.aiko.uikit.infra.component.settings.item.SettingTrailingSlot
+import com.suvo.aiko.uikit.infra.shape.G2CardShape
+import com.suvo.aiko.uikit.textfield.AikoOutlinedTextField
+import com.suvo.aiko.uikit.textfield.AikoSecretTextField
+
+@Composable
+fun SettingExpandableTextItem(
+    title: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    description: String? = null,
+    enabled: Boolean = true,
+    shape: Shape = G2CardShape(SettingsTokens.CardCornerRadius),
+    isStandaloneCard: Boolean = false,
+    initiallyExpanded: Boolean = false,
+    expanded: Boolean? = null,
+    minLines: Int = 4,
+    maxLines: Int = 10,
+    secretVisible: Boolean = false,
+    onToggleSecretVisibility: (() -> Unit)? = null,
+    toggleSecretVisibleContentDescription: String? = null,
+    toggleSecretHiddenContentDescription: String? = null,
+    onExpandedChange: ((Boolean) -> Unit)? = null,
+    fieldTrailingContent: (@Composable () -> Unit)? = null,
+) {
+    var internalExpanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
+    val isExpanded = expanded ?: internalExpanded
+    val focusRequester = remember { FocusRequester() }
+
+    fun updateExpanded(newVal: Boolean) {
+        if (expanded == null) {
+            internalExpanded = newVal
+        }
+        onExpandedChange?.invoke(newVal)
+    }
+
+    LaunchedEffect(isExpanded, enabled) {
+        if (isExpanded && enabled) {
+            focusRequester.requestFocus()
+        }
+    }
+
+    val usesSecretField = onToggleSecretVisibility != null &&
+            toggleSecretVisibleContentDescription != null &&
+            toggleSecretHiddenContentDescription != null
+    val singleLine = maxLines == 1
+    val fieldMinHeight = if (singleLine) 52.dp else 136.dp
+
+    val keyboardAvoidance = LocalSettingsFormKeyboardAvoidance.current
+    val avoidanceKey = remember { Any() }
+    var fieldBounds by remember { mutableStateOf<Rect?>(null) }
+    var fieldFocused by remember { mutableStateOf(false) }
+
+    LaunchedEffect(keyboardAvoidance, isExpanded, fieldFocused, fieldBounds) {
+        val avoidance = keyboardAvoidance ?: return@LaunchedEffect
+        if (!isExpanded || !fieldFocused) {
+            avoidance.release(avoidanceKey)
+        } else {
+            avoidance.request(avoidanceKey)
+            fieldBounds?.let { avoidance.activeBounds = it }
+        }
+    }
+
+    SettingCardItem(
+        title = title,
+        summary = description,
+        modifier = modifier,
+        enabled = enabled,
+        shape = shape,
+        isStandaloneCard = isStandaloneCard,
+        isExpanded = isExpanded,
+        onExpandedChange = ::updateExpanded,
+        trailingSlot = SettingTrailingSlot.Chevron(),
+        expandableSlot = SettingExpandableSlot.Custom {
+            @Composable
+            fun fieldContent(fieldModifier: Modifier) {
+                if (usesSecretField) {
+                    AikoSecretTextField(
+                        value = value,
+                        onValueChange = onValueChange,
+                        placeholder = placeholder,
+                        visible = secretVisible,
+                        onToggleVisibility = requireNotNull(onToggleSecretVisibility),
+                        toggleVisibleContentDescription = requireNotNull(
+                            toggleSecretVisibleContentDescription,
+                        ),
+                        toggleHiddenContentDescription = requireNotNull(
+                            toggleSecretHiddenContentDescription,
+                        ),
+                        enabled = enabled,
+                        singleLine = singleLine,
+                        moveCursorToEndOnFocus = true,
+                        modifier = fieldModifier
+                            .heightIn(min = fieldMinHeight)
+                            .onFocusChanged { fieldFocused = it.isFocused }
+                            .onGloballyPositioned { coordinates ->
+                                fieldBounds = coordinates.takeIf { it.isAttached }?.let {
+                                    Rect(it.positionInRoot(), it.size.toSize())
+                                }
+                            }
+                            .focusRequester(focusRequester),
+                    )
+                } else {
+                    AikoOutlinedTextField(
+                        value = value,
+                        onValueChange = onValueChange,
+                        placeholder = placeholder,
+                        enabled = enabled,
+                        singleLine = singleLine,
+                        minLines = minLines,
+                        maxLines = maxLines,
+                        moveCursorToEndOnFocus = true,
+                        modifier = fieldModifier
+                            .heightIn(min = fieldMinHeight)
+                            .onFocusChanged { fieldFocused = it.isFocused }
+                            .onGloballyPositioned { coordinates ->
+                                fieldBounds = coordinates.takeIf { it.isAttached }?.let {
+                                    Rect(it.positionInRoot(), it.size.toSize())
+                                }
+                            }
+                            .focusRequester(focusRequester),
+                    )
+                }
+            }
+
+            val trailing = fieldTrailingContent
+            if (trailing != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    fieldContent(Modifier.weight(1f))
+                    trailing()
+                }
+            } else {
+                fieldContent(Modifier.fillMaxWidth())
+            }
+        },
+    )
+}
