@@ -1,0 +1,48 @@
+package com.suvo.aiko.api
+
+import com.suvo.aiko.api.model.ContextUsage
+import com.suvo.aiko.api.model.Conversation
+import com.suvo.aiko.api.model.ConversationId
+import com.suvo.aiko.api.model.Draft
+import kotlinx.coroutines.flow.StateFlow
+
+interface Agent : AgentControl {
+
+    val conversation: StateFlow<Conversation>
+
+    // WHY: null means no valid token accounting yet (distinct from 0%), so consumers hide the ring.
+    val contextUsage: StateFlow<ContextUsage?>
+
+    val draft: StateFlow<Draft>
+
+    // WHY: pure synchronous transform (no I/O) so concurrent clients compose edits via reducer.
+    fun updateDraft(transform: (Draft) -> Draft)
+
+    fun clearDraft()
+
+    // WHY: consumes draft atomically on start; Busy returns without writing an error card to state.
+    fun stream(): TurnStart
+
+    fun stream(source: String): TurnStart = stream()
+
+    // WHY: stops and closes the active engine before restoring the snapshot; callers do not pre-stop.
+    suspend fun load(id: ConversationId)
+
+    // WHY: kills tool resources and clears state without touching persisted records or eagerly recreating the engine.
+    fun discard()
+
+    // WHY: releases only this instance's session and coroutines without killing process-wide PyRuntime or TerminalSessionPool.
+    fun release()
+
+    // WHY: empty configId clears the session override and falls back to the global active config.
+    fun bindConfig(configId: String)
+
+    fun warmup() {}
+}
+
+// WHY: only synchronous pre-checks (empty draft, active turn) are returned; config/auth errors report asynchronously via status.
+enum class TurnStart {
+    Started,
+    DraftEmpty,
+    Busy,
+}

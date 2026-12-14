@@ -1,0 +1,82 @@
+package com.suvo.aiko.app.ui.model
+
+import android.content.Context
+import android.content.ContextWrapper
+import com.suvo.aiko.xposed.api.util.ContextProvider
+import com.suvo.aiko.app.util.SilentLoggerRule
+import com.suvo.aiko.repo.FakeDomainSettingsStore
+import com.suvo.aiko.repo.XRepo
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import java.io.File
+import java.nio.file.Files
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ThemeSettingsViewModelTest {
+
+    @get:Rule
+    val silentLoggerRule = SilentLoggerRule()
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    private val tempDir = Files.createTempDirectory("test_files").toFile()
+
+    private val context: Context = object : ContextWrapper(null) {
+        override fun getApplicationContext(): Context = this
+        override fun getFilesDir(): File = tempDir
+    }
+
+    @Before
+    fun setUp() {
+        ContextProvider.provide(context)
+        XRepo.installStoreForTest(FakeDomainSettingsStore())
+        XRepo.init(context)
+    }
+
+    @After
+    fun tearDown() {
+        XRepo.resetForTest()
+    }
+
+    @Test
+    fun selectLanguage_updatesStateRepoClosesDialogAndEmitsEffect() = runTest {
+        val viewModel = ThemeSettingsViewModel()
+        val effects = collectEffects(viewModel, count = 1)
+
+        viewModel.sendIntent(ThemeSettingsIntent.OpenLanguageDialog)
+        viewModel.sendIntent(ThemeSettingsIntent.SelectLanguage("en"))
+        advanceUntilIdle()
+
+        assertEquals("en", viewModel.uiStateFlow.value.languageTag)
+        assertFalse(viewModel.uiStateFlow.value.languageDialogVisible)
+        assertEquals("en", XRepo.languageTag())
+        assertEquals(
+            listOf(ThemeSettingsEffect.ApplyApplicationLocales("en")),
+            effects,
+        )
+    }
+
+    private fun TestScope.collectEffects(
+        viewModel: ThemeSettingsViewModel,
+        count: Int,
+    ): MutableList<ThemeSettingsEffect> {
+        val effects = mutableListOf<ThemeSettingsEffect>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiEffect.take(count).toList(effects)
+        }
+        return effects
+    }
+}

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tool_permission_dialog_title">ИИ запрашивает выполнение операции</string>
+    <string name="tool_permission_request_intro">Инструмент Aiko «%1$s» хочет выполнить команду:</string>
+    <string name="tool_permission_matched_rule">Сработало правило «%1$s»: %2$s</string>
+    <string name="tool_permission_allow">Разрешить один раз</string>
+    <string name="tool_permission_deny">Запретить</string>
+    <string name="floating_ball_approval_pending">Действие ждёт подтверждения (%1$s)</string>
+    <string name="floating_ball_approval_reason_unknown">Ожидание</string>
+    <string name="floating_ball_approval_view_details">Нажмите, чтобы посмотреть подробности</string>
+    <string name="floating_ball_tool_running">Выполняется %1$s</string>
+    <string name="screen_control_consent_title">Запрос разрешения на управление экраном</string>
+    <string name="screen_control_consent_body">Для управления экраном Aiko нужны разрешения: служба специальных возможностей и показ поверх других приложений.</string>
+    <string name="screen_control_consent_agree">Согласен</string>
+    <string name="app_patch_consent_title">Согласие на динамические хуки</string>
+    <string name="app_patch_consent_body">Агент будет писать код и внедрять динамические хуки в любые приложения, включая системные и сам Aiko. Неправильный хук может помешать телефону загрузиться, отправить его в бесконечную перезагрузку или привести к потере данных. Вы используете это на свой риск: мы не несём ответственности за превращение устройства в «кирпич». Сначала сделайте резервную копию важных данных.</string>
+    <string name="app_patch_consent_agree">Согласен</string>
+</resources>
