@@ -63,7 +63,7 @@ fun StudioScreen(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize().background(c.canvas)) {
+    Column(modifier = Modifier.fillMaxSize().background(c.canvas).imePadding()) {
         AikoTopBar(
             center = { Text("Aiko Studio", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = c.textPrimary) },
             right = {

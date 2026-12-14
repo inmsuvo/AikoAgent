@@ -204,7 +204,7 @@ fun TeachByDemoScreen(vm: AikoViewModel, onBack: () -> Unit, onRunPlaybook: (Str
     val state by vm.state.collectAsState()
     var title by remember { mutableStateOf("") }
 
-    Column(modifier = Modifier.fillMaxSize().background(c.canvas).navigationBarsPadding()) {
+    Column(modifier = Modifier.fillMaxSize().background(c.canvas).imePadding().navigationBarsPadding()) {
         AikoTopBar(
             left = { AikoCircleIconBtn(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = onBack) },
             center = { Text("Teach by Demo", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = c.textPrimary) },
@@ -342,7 +342,7 @@ fun VirtualDisplayScreen(vm: AikoViewModel, onBack: () -> Unit) {
         else apps.filter { it.label.contains(appQuery, true) || it.pkg.contains(appQuery, true) }
     }
 
-    Column(modifier = Modifier.fillMaxSize().background(c.canvas).navigationBarsPadding()) {
+    Column(modifier = Modifier.fillMaxSize().background(c.canvas).imePadding().navigationBarsPadding()) {
         AikoTopBar(
             left = { AikoCircleIconBtn(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = onBack) },
             center = { Text("Phone Use · Virtual Display", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = c.textPrimary) },
@@ -447,9 +447,13 @@ fun VirtualDisplayScreen(vm: AikoViewModel, onBack: () -> Unit) {
                         FloatingPreviewService.stop(context)
                     } else {
                         val vdId = if (vd.activeDisplayId > 0) vd.activeDisplayId else vd.ensureVirtualDisplay(context)
-                        val started = FloatingPreviewService.start(context, "Virtual Display #$vdId")
-                        if (!started) {
-                            Toast.makeText(context, "Grant Display Over Other Apps permission first", Toast.LENGTH_SHORT).show()
+                        if (vdId <= 0) {
+                            Toast.makeText(context, "Virtual Display creation failed", Toast.LENGTH_SHORT).show()
+                        } else {
+                            val started = FloatingPreviewService.start(context, "Virtual Display #$vdId")
+                            if (!started) {
+                                Toast.makeText(context, "Grant Display Over Other Apps permission first", Toast.LENGTH_SHORT).show()
+                            }
                         }
                     }
                     vm.refreshState()
@@ -527,7 +531,7 @@ fun EngineScreen(
     val scope = rememberCoroutineScope()
     val state by vm.state.collectAsState()
 
-    Column(modifier = Modifier.fillMaxSize().background(c.canvas).navigationBarsPadding()) {
+    Column(modifier = Modifier.fillMaxSize().background(c.canvas).imePadding().navigationBarsPadding()) {
         AikoTopBar(
             left = { AikoCircleIconBtn(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = onBack) },
             center = { Text("Engine & Runtime", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = c.textPrimary) },

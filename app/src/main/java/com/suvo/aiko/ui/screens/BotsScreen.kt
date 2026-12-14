@@ -53,7 +53,7 @@ fun BotsScreen(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize().background(c.canvas)) {
+    Column(modifier = Modifier.fillMaxSize().background(c.canvas).imePadding()) {
         AikoTopBar(
             center = { Text("Bots & Groups", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = c.textPrimary) },
             right = { AikoCircleIconBtn(Icons.Rounded.Add, "Create Bot", onClick = { showCreateBot = true }) },
@@ -351,10 +351,10 @@ fun GroupChatScreen(
             ) {
                 Text("${uq.botName} asks:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = c.accent)
                 Text(uq.question, style = MaterialTheme.typography.bodyMedium, color = c.textPrimary)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    uq.options.take(3).forEach { opt ->
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    uq.options.forEach { opt ->
                         AikoPill(bg = c.surfacePill, onClick = { vm.resolveUserQuestion(opt) }) {
-                            Text(opt, style = MaterialTheme.typography.labelSmall, color = c.textPrimary, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                            Text(opt, style = MaterialTheme.typography.labelMedium, color = c.textPrimary, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
                         }
                     }
                 }

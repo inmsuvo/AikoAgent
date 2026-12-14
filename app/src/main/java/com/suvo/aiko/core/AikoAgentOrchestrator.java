@@ -51,8 +51,8 @@ public final class AikoAgentOrchestrator {
     private static final Set<String> FILE_MUTATING_TOOLS = new HashSet<>(Arrays.asList(
         "write_file", "edit_file", "delete_file"
     ));
-    private static final Pattern AT_FILE_REF = Pattern.compile("@([A-Za-z0-9_.-]+\.[A-Za-z0-9]+)");
-    private static final Pattern AT_URL_REF = Pattern.compile("@(https?://[^\s]+)");
+    private static final Pattern AT_FILE_REF = Pattern.compile("@([A-Za-z0-9_.-]+\\.[A-Za-z0-9]+)");
+    private static final Pattern AT_URL_REF = Pattern.compile("@(https?://[^\\s]+)");
     private final ExecutorService parallelPool = Executors.newFixedThreadPool(3);
     private final ExecutorService distillPool = Executors.newSingleThreadExecutor();
 

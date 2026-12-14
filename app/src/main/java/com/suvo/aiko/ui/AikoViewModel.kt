@@ -256,13 +256,15 @@ class AikoViewModel(application: Application) : AndroidViewModel(application) {
         activeGroupJob = viewModelScope.launch(Dispatchers.IO) {
             try {
                 val targets = orchestrator.resolveGroupTargets(group, clean)
+                val runningHistory = history.toMutableList()
                 for (bot in targets) {
                     if (groupCancelFlag.get()) break
                     _state.update { it.copy(streamingText = "", activeToolLabel = "") }
                     val reply = orchestrator.executeTurn(
-                        getApplication(), bot, history, clean, makeCallbacks(), groupCancelFlag
+                        getApplication(), bot, runningHistory.toList(), clean, makeCallbacks(), groupCancelFlag
                     )
                     store.appendGroupMessage(groupId, reply)
+                    runningHistory.add(reply)
                     refreshState()
                 }
             } catch (e: CancellationException) {

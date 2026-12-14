@@ -36,7 +36,7 @@ fun BriefScreen(vm: AikoViewModel) {
     var showAddRule by remember { mutableStateOf(false) }
     var showAddMemory by remember { mutableStateOf(false) }
 
-    Column(modifier = Modifier.fillMaxSize().background(c.canvas)) {
+    Column(modifier = Modifier.fillMaxSize().background(c.canvas).imePadding()) {
         AikoTopBar(
             center = { Text("Brief & Memory", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = c.textPrimary) },
             right = {

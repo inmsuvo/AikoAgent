@@ -506,7 +506,7 @@ fun ChatScreen(
                             size = 34.dp,
                         )
                         AikoCircleIconBtn(Icons.Rounded.PhoneAndroid, "Phone Use", onClick = onOpenVirtualDisplay, size = 34.dp)
-                        val canSend = input.isNotBlank() || attachedImageB64 != null
+                        val canSend = input.isNotBlank() || attachedImageB64 != null || attachedTextPrefix.isNotBlank()
                         AikoCircleIconBtn(
                             icon = if (state.isChatRunning) Icons.Rounded.Stop else Icons.Rounded.ArrowUpward,
                             contentDescription = if (state.isChatRunning) "Stop" else "Send",
@@ -531,7 +531,7 @@ fun ChatScreen(
                                     attachedImageB64 = null
                                     attachedLabel = null
                                     attachedTextPrefix = ""
-                                    vm.sendDm(activeId, txt.ifEmpty { "Analyze this image." }, img)
+                                    vm.sendDm(activeId, txt.ifEmpty { if (img != null) "Analyze this image." else "Analyze this file." }, img)
                                 }
                             },
                         )
