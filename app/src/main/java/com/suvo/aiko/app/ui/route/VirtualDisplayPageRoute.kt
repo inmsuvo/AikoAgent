@@ -47,7 +47,7 @@ internal fun VirtualDisplayPageRoute(
             when (effect) {
                 VirtualDisplayEffect.CreatedAndClose -> onBack()
                 is VirtualDisplayEffect.Failed -> {
-                    AikoToast.show(R.string.ui_virtual_display_create_failed)
+                    AikoToast.show("Virtual Display failed (${effect.code}). Enable Shizuku & Display Over Other Apps permission.")
                 }
             }
         }

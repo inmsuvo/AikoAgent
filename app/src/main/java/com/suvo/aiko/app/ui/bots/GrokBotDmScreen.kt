@@ -84,6 +84,7 @@ import com.suvo.aiko.app.bots.AikoBotRepository
 import com.suvo.aiko.app.bots.AikoGroupMessage
 import com.suvo.aiko.app.duet.DuetHermesRepository
 import com.suvo.aiko.app.safety.MuseSafetyRepository
+import com.suvo.aiko.app.safety.SafetyPolicyVerdict
 import com.suvo.aiko.app.ui.shell.InlineToolApprovalCard
 import com.suvo.aiko.app.ui.model.ThemeController
 import com.suvo.aiko.app.ui.model.ThemeMode
@@ -138,18 +139,26 @@ class GrokBotDmViewModel : ViewModel() {
     val uiState: StateFlow<GrokDmUiState> = _uiState.asStateFlow()
 
     private var boundBotId: String? = null
+    private var dispatchedInitialPrompt: String? = null
     private var activeJob: Job? = null
     private var activeAgent: Agent? = null
     private var approvalCont: CancellableContinuation<ApprovalDecision>? = null
 
-    fun bindBot(botId: String) {
-        if (boundBotId == botId && _uiState.value.bot != null) return
-        boundBotId = botId
-        AikoBotRepository.ensureLoaded()
-        DuetHermesRepository.ensureLoaded()
-        val bot = AikoBotRepository.getBot(botId) ?: AikoBotRepository.getActiveBot()
-        AikoBotRepository.selectActiveBotForDm(bot.id)
-        _uiState.update { it.copy(bot = bot) }
+    fun bindBot(botId: String, initialPrompt: String? = null) {
+        if (boundBotId != botId || _uiState.value.bot == null) {
+            boundBotId = botId
+            AikoBotRepository.ensureLoaded()
+            DuetHermesRepository.ensureLoaded()
+            MuseSafetyRepository.ensureLoaded()
+            val bot = AikoBotRepository.getBot(botId) ?: AikoBotRepository.getActiveBot()
+            AikoBotRepository.selectActiveBotForDm(bot.id)
+            _uiState.update { it.copy(bot = bot) }
+        }
+        val prompt = initialPrompt?.trim()
+        if (!prompt.isNullOrEmpty() && dispatchedInitialPrompt != prompt) {
+            dispatchedInitialPrompt = prompt
+            send(overrideText = prompt)
+        }
     }
 
     fun switchBot(botId: String) {
@@ -224,6 +233,19 @@ class GrokBotDmViewModel : ViewModel() {
             activeAgent = agent
             val approver = object : Approver {
                 override suspend fun decide(request: ApprovalRequest): ApprovalDecision {
+                    if (request is ApprovalRequest.ToolExecution) {
+                        when (val verdict = MuseSafetyRepository.evaluateToolPolicy(request.toolName, request.command)) {
+                            SafetyPolicyVerdict.AutoAllow -> {
+                                MuseSafetyRepository.recordAudit(bot.name, "TOOL:${request.toolName}", request.command.take(60), "AUTO_ALLOWED")
+                                return ApprovalDecision.Allow
+                            }
+                            is SafetyPolicyVerdict.AutoBlock -> {
+                                MuseSafetyRepository.recordAudit(bot.name, "TOOL:${request.toolName}", request.command.take(60), "BLOCKED: ${verdict.reason}")
+                                return ApprovalDecision.Deny
+                            }
+                            SafetyPolicyVerdict.RequireApproval -> Unit
+                        }
+                    }
                     return suspendCancellableCoroutine { cont ->
                         approvalCont = cont
                         _uiState.update { it.copy(pendingApproval = request) }
@@ -350,12 +372,13 @@ class GrokBotDmViewModel : ViewModel() {
 @Composable
 internal fun GrokBotDmScreen(
     botId: String,
+    initialPrompt: String? = null,
     onBack: () -> Unit,
     onOpenVirtualDisplay: () -> Unit,
 ) {
     val viewModel = pageViewModel<GrokBotDmViewModel>()
-    LaunchedEffect(botId) {
-        viewModel.bindBot(botId)
+    LaunchedEffect(botId, initialPrompt) {
+        viewModel.bindBot(botId, initialPrompt)
     }
 
     AikoTheme {

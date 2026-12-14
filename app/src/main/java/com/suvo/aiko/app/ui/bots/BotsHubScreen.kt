@@ -14,16 +14,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.FiberManualRecord
@@ -31,12 +31,10 @@ import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -50,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -57,20 +56,22 @@ import com.suvo.aiko.app.bots.AikoBotProfile
 import com.suvo.aiko.app.bots.AikoBotRepository
 import com.suvo.aiko.app.bots.AikoGroupThread
 import com.suvo.aiko.app.demo.TeachByDemoRecorder
-import com.suvo.aiko.app.ui.PageChromeContribution
-import com.suvo.aiko.app.ui.PageChromeMenuItem
-import com.suvo.aiko.app.ui.RegisterPageChrome
-import com.suvo.aiko.app.ui.nav.TopBarActionSpec
-import com.suvo.aiko.uikit.dialog.AikoDialog
-import com.suvo.aiko.uikit.dialog.AikoDialogButton
-import com.suvo.aiko.uikit.screen.TopBarLoad
-import com.suvo.aiko.uikit.screen.aikoScreenTopPadding
 import com.suvo.aiko.app.ui.shell.AikoCircleIconButton
 import com.suvo.aiko.app.ui.shell.AikoFloatingTopBar
-import com.suvo.aiko.app.ui.shell.AikoTheme
+import com.suvo.aiko.app.ui.shell.AikoHairlineDivider
+import com.suvo.aiko.app.ui.shell.AikoLightPill
 import com.suvo.aiko.app.ui.shell.AikoThemeTokens
+import com.suvo.aiko.uikit.dialog.AikoDialog
+import com.suvo.aiko.uikit.dialog.AikoDialogButton
+import com.suvo.aiko.uikit.infra.shape.G2CapsuleShape
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
-private enum class HubFilter { ALL, BOTS, GROUPS }
+private enum class HubFilter(val label: String) {
+    ALL("All"),
+    BOTS("Bots"),
+    GROUPS("Groups"),
+}
 
 @Composable
 internal fun BotsHubContent(
@@ -95,9 +96,12 @@ internal fun BotsHubScreen(
     onOpenTeachByDemo: () -> Unit,
     embeddedInShell: Boolean = false,
 ) {
+    val colors = AikoThemeTokens.colors
     LaunchedEffect(Unit) {
-        AikoBotRepository.ensureLoaded()
-        TeachByDemoRecorder.ensureLoaded()
+        withContext(Dispatchers.IO) {
+            AikoBotRepository.ensureLoaded()
+            TeachByDemoRecorder.ensureLoaded()
+        }
     }
 
     val bots by AikoBotRepository.bots.collectAsState()
@@ -110,43 +114,6 @@ internal fun BotsHubScreen(
     var searchQuery by remember { mutableStateOf("") }
     var showCreateBotDialog by remember { mutableStateOf(false) }
     var showCreateGroupDialog by remember { mutableStateOf(false) }
-
-    val chrome = remember(onBack) {
-        PageChromeContribution(
-            titleContent = {
-                Text(
-                    text = "Aiko Bots & Groups",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            },
-            actionsVisible = true,
-            topBarLoad = TopBarLoad.None,
-            leftAction = TopBarActionSpec(
-                icon = Icons.AutoMirrored.Filled.ArrowBack,
-                onClick = onBack,
-                contentDescription = "Back",
-            ),
-            menuItems = listOf(
-                PageChromeMenuItem(
-                    key = "new_bot",
-                    title = "New Custom Bot",
-                    onClick = { showCreateBotDialog = true },
-                ),
-                PageChromeMenuItem(
-                    key = "new_group",
-                    title = "New Multi-Bot Group",
-                    onClick = { showCreateGroupDialog = true },
-                ),
-                PageChromeMenuItem(
-                    key = "teach_demo",
-                    title = "Teach by Demo",
-                    onClick = onOpenTeachByDemo,
-                ),
-            ),
-        )
-    }
-    // Custom AikoFloatingTopBar handles header cleanly without outer screen chrome
 
     val q = searchQuery.trim().lowercase()
     val filteredBots = remember(bots, q) {
@@ -161,114 +128,17 @@ internal fun BotsHubScreen(
         }.sortedByDescending { it.updatedAtMs }
     }
 
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(AikoThemeTokens.colors.canvas),
+            .background(colors.canvas)
+            .then(if (embeddedInShell) Modifier else Modifier.navigationBarsPadding()),
     ) {
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .then(if (embeddedInShell) Modifier else Modifier.navigationBarsPadding()),
-            contentPadding = PaddingValues(
-                top = 60.dp,
-            bottom = 24.dp,
-            start = 16.dp,
-            end = 16.dp,
-        ),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item {
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                placeholder = { Text("Search bots, @handles, or groups…") },
-                singleLine = true,
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                FilterChip(
-                    selected = filter == HubFilter.ALL,
-                    onClick = { filter = HubFilter.ALL },
-                    label = { Text("All") },
-                )
-                FilterChip(
-                    selected = filter == HubFilter.BOTS,
-                    onClick = { filter = HubFilter.BOTS },
-                    label = { Text("Bots (${bots.size})") },
-                )
-                FilterChip(
-                    selected = filter == HubFilter.GROUPS,
-                    onClick = { filter = HubFilter.GROUPS },
-                    label = { Text("Groups (${groups.size})") },
-                )
-            }
-        }
-
-        item {
-            TeachByDemoBannerCard(
-                isRecording = isRecordingDemo,
-                demoCount = savedDemos.size,
-                onClick = onOpenTeachByDemo,
-            )
-        }
-
-        if (filter == HubFilter.ALL || filter == HubFilter.GROUPS) {
-            item {
-                SectionHeaderRow(
-                    title = "Multi-Bot Group Chats",
-                    actionLabel = "+ Group",
-                    onAction = { showCreateGroupDialog = true },
-                )
-            }
-            items(filteredGroups, key = { it.id }) { group ->
-                GroupThreadCard(
-                    group = group,
-                    allBots = bots,
-                    onClick = { onOpenGroup(group.id) },
-                    onDelete = { AikoBotRepository.deleteGroup(group.id) },
-                )
-            }
-        }
-
-        if (filter == HubFilter.ALL || filter == HubFilter.BOTS) {
-            item {
-                SectionHeaderRow(
-                    title = "Direct Message Bots",
-                    actionLabel = "+ Bot",
-                    onAction = { showCreateBotDialog = true },
-                )
-            }
-            items(filteredBots, key = { it.id }) { bot ->
-                BotDmCard(
-                    bot = bot,
-                    isActive = bot.id == activeBotId,
-                    onClick = {
-                        AikoBotRepository.selectActiveBotForDm(bot.id)
-                        onOpenBotDm(bot)
-                    },
-                    onTogglePin = { AikoBotRepository.togglePinBot(bot.id) },
-                    onDelete = if (bot.isBuiltIn) null else ({ AikoBotRepository.deleteBot(bot.id) }),
-                )
-            }
-        }
-    }
-
         AikoFloatingTopBar(
-            modifier = Modifier.align(Alignment.TopCenter),
             left = {
                 if (!embeddedInShell) {
                     AikoCircleIconButton(
-                        icon = Icons.AutoMirrored.Filled.ArrowBack,
+                        icon = Icons.AutoMirrored.Rounded.ArrowBack,
                         contentDescription = "Back",
                         onClick = onBack,
                     )
@@ -277,8 +147,8 @@ internal fun BotsHubScreen(
                         text = "Bots & Groups",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
-                        color = AikoThemeTokens.colors.textPrimary,
-                        modifier = Modifier.padding(start = 4.dp),
+                        color = colors.textPrimary,
+                        modifier = Modifier.padding(start = 2.dp),
                     )
                 }
             },
@@ -288,7 +158,7 @@ internal fun BotsHubScreen(
                         text = "Bots & Groups",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
-                        color = AikoThemeTokens.colors.textPrimary,
+                        color = colors.textPrimary,
                     )
                 }
             },
@@ -300,6 +170,169 @@ internal fun BotsHubScreen(
                 )
             },
         )
+        AikoHairlineDivider()
+
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(0.dp),
+        ) {
+            item(key = "search_and_filter") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(G2CapsuleShape())
+                            .background(colors.surfacePill)
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                    ) {
+                        if (searchQuery.isEmpty()) {
+                            Text(
+                                text = "Search bots, @handles, or groups…",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.textSecondary,
+                            )
+                        }
+                        BasicTextField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.textPrimary),
+                            cursorBrush = SolidColor(colors.accent),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        HubFilter.entries.forEach { tab ->
+                            val selected = filter == tab
+                            val label = when (tab) {
+                                HubFilter.ALL -> "All"
+                                HubFilter.BOTS -> "Bots (${bots.size})"
+                                HubFilter.GROUPS -> "Groups (${groups.size})"
+                            }
+                            AikoLightPill(
+                                containerColor = if (selected) colors.primaryCta else colors.surfacePill,
+                                onClick = { filter = tab },
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (selected) colors.onPrimaryCta else colors.textPrimary,
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+                AikoHairlineDivider()
+            }
+
+            item(key = "teach_demo_row") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onOpenTeachByDemo)
+                        .padding(vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(if (isRecordingDemo) colors.dangerContainer else colors.accentContainer),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.FiberManualRecord,
+                            contentDescription = null,
+                            tint = if (isRecordingDemo) colors.danger else colors.accent,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (isRecordingDemo) "Recording Teach-by-Demo…" else "Teach by Demo Recorder",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.textPrimary,
+                        )
+                        Text(
+                            text = if (isRecordingDemo) {
+                                "Tap to view captured steps or stop & save"
+                            } else {
+                                "Record taps & typing (${savedDemos.size} saved) for Virtual Display replay"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = colors.textSecondary,
+                        modifier = Modifier.size(17.dp),
+                    )
+                }
+                AikoHairlineDivider()
+            }
+
+            if (filter == HubFilter.ALL || filter == HubFilter.GROUPS) {
+                item(key = "groups_hdr") {
+                    FlatSectionHeader(
+                        title = "Multi-Bot Group Chats",
+                        actionLabel = "Group",
+                        onAction = { showCreateGroupDialog = true },
+                    )
+                }
+                items(filteredGroups, key = { it.id }) { group ->
+                    GroupThreadFlatRow(
+                        group = group,
+                        allBots = bots,
+                        onClick = { onOpenGroup(group.id) },
+                        onDelete = { AikoBotRepository.deleteGroup(group.id) },
+                    )
+                    AikoHairlineDivider()
+                }
+            }
+
+            if (filter == HubFilter.ALL || filter == HubFilter.BOTS) {
+                item(key = "bots_hdr") {
+                    FlatSectionHeader(
+                        title = "Direct Message Bots",
+                        actionLabel = "Bot",
+                        onAction = { showCreateBotDialog = true },
+                    )
+                }
+                items(filteredBots, key = { it.id }) { bot ->
+                    BotDmFlatRow(
+                        bot = bot,
+                        isActive = bot.id == activeBotId,
+                        onClick = {
+                            AikoBotRepository.selectActiveBotForDm(bot.id)
+                            onOpenBotDm(bot)
+                        },
+                        onTogglePin = { AikoBotRepository.togglePinBot(bot.id) },
+                        onDelete = if (bot.isBuiltIn) null else ({ AikoBotRepository.deleteBot(bot.id) }),
+                    )
+                    AikoHairlineDivider()
+                }
+            }
+        }
     }
 
     if (showCreateBotDialog) {
@@ -326,92 +359,45 @@ internal fun BotsHubScreen(
 }
 
 @Composable
-private fun SectionHeaderRow(
+private fun FlatSectionHeader(
     title: String,
     actionLabel: String,
     onAction: () -> Unit,
 ) {
+    val colors = AikoThemeTokens.colors
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 4.dp),
+            .padding(top = 16.dp, bottom = 6.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.titleSmall,
+            style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = colors.textSecondary,
         )
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.primaryContainer,
-            modifier = Modifier.clickable(onClick = onAction),
+        AikoLightPill(
+            containerColor = colors.accentContainer,
+            onClick = onAction,
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Add,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(14.dp),
+                    tint = colors.onAccentContainer,
+                    modifier = Modifier.size(13.dp),
                 )
                 Text(
-                    text = actionLabel.removePrefix("+ "),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun TeachByDemoBannerCard(
-    isRecording: Boolean,
-    demoCount: Int,
-    onClick: () -> Unit,
-) {
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = if (isRecording) {
-            MaterialTheme.colorScheme.errorContainer
-        } else {
-            MaterialTheme.colorScheme.secondaryContainer
-        },
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-    ) {
-        Row(
-            modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.FiberManualRecord,
-                contentDescription = null,
-                tint = if (isRecording) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(22.dp),
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = if (isRecording) "Recording Teach-by-Demo…" else "Teach by Demo Recorder",
-                    style = MaterialTheme.typography.titleSmall,
+                    text = actionLabel,
+                    style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    text = if (isRecording) {
-                        "Tap to view captured steps or stop & save playbook"
-                    } else {
-                        "Record real taps & typing ($demoCount saved) and replay on Virtual Display"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = colors.onAccentContainer,
                 )
             }
         }
@@ -419,173 +405,161 @@ private fun TeachByDemoBannerCard(
 }
 
 @Composable
-private fun BotDmCard(
+private fun BotDmFlatRow(
     bot: AikoBotProfile,
     isActive: Boolean,
     onClick: () -> Unit,
     onTogglePin: () -> Unit,
     onDelete: (() -> Unit)?,
 ) {
+    val colors = AikoThemeTokens.colors
     val accent = Color(bot.accentHex)
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .border(
-                width = if (isActive) 1.5.dp else 0.5.dp,
-                color = if (isActive) accent else MaterialTheme.colorScheme.outlineVariant,
-                shape = RoundedCornerShape(18.dp),
-            )
-            .clickable(onClick = onClick),
+            .clickable(onClick = onClick)
+            .padding(vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(
-            modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .background(accent.copy(alpha = 0.16f))
+                .border(if (isActive) 1.5.dp else 0.7.dp, accent, CircleShape),
+            contentAlignment = Alignment.Center,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(accent.copy(alpha = 0.18f))
-                    .border(1.5.dp, accent, CircleShape),
-                contentAlignment = Alignment.Center,
+            Text(
+                text = bot.badgeLetter,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = accent,
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(
-                    text = bot.badgeLetter,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
+                    text = bot.name,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.textPrimary,
+                )
+                Text(
+                    text = bot.handle,
+                    style = MaterialTheme.typography.labelSmall,
                     color = accent,
                 )
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
+                if (isActive) {
                     Text(
-                        text = bot.name,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(
-                        text = bot.handle,
+                        text = "· Active",
                         style = MaterialTheme.typography.labelSmall,
-                        color = accent,
+                        color = colors.accent,
+                        fontWeight = FontWeight.Medium,
                     )
-                    if (isActive) {
-                        Text(
-                            text = "· Active DM",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Medium,
-                        )
-                    }
                 }
-                Text(
-                    text = bot.tagline,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
             }
-            IconButton(onClick = onTogglePin) {
+            Text(
+                text = bot.tagline,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        IconButton(onClick = onTogglePin, modifier = Modifier.size(32.dp)) {
+            Icon(
+                imageVector = Icons.Rounded.PushPin,
+                contentDescription = "Pin",
+                tint = if (bot.isPinned) accent else colors.textSecondary.copy(alpha = 0.45f),
+                modifier = Modifier.size(16.dp),
+            )
+        }
+        if (onDelete != null) {
+            IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
                 Icon(
-                    imageVector = Icons.Rounded.PushPin,
-                    contentDescription = "Pin",
-                    tint = if (bot.isPinned) accent else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
-                    modifier = Modifier.size(18.dp),
+                    imageVector = Icons.Rounded.DeleteOutline,
+                    contentDescription = "Delete bot",
+                    tint = colors.danger,
+                    modifier = Modifier.size(16.dp),
                 )
-            }
-            if (onDelete != null) {
-                IconButton(onClick = onDelete) {
-                    Icon(
-                        imageVector = Icons.Rounded.DeleteOutline,
-                        contentDescription = "Delete bot",
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
             }
         }
     }
 }
 
 @Composable
-private fun GroupThreadCard(
+private fun GroupThreadFlatRow(
     group: AikoGroupThread,
     allBots: List<AikoBotProfile>,
     onClick: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    val colors = AikoThemeTokens.colors
     val members = group.memberBotIds.mapNotNull { id -> allBots.firstOrNull { it.id == id } }
     val lastMsg = group.messages.lastOrNull()
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(18.dp))
-            .clickable(onClick = onClick),
+            .clickable(onClick = onClick)
+            .padding(vertical = 11.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(colors.accentContainer),
+                contentAlignment = Alignment.Center,
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.primaryContainer),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Groups,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = group.title,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(
-                        text = lastMsg?.let { "${it.senderName}: ${it.content}" } ?: group.description,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                IconButton(onClick = onDelete) {
-                    Icon(
-                        imageVector = Icons.Rounded.DeleteOutline,
-                        contentDescription = "Delete group",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Rounded.Groups,
+                    contentDescription = null,
+                    tint = colors.accent,
+                    modifier = Modifier.size(17.dp),
+                )
             }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = group.title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.textPrimary,
+                )
+                Text(
+                    text = lastMsg?.let { "${it.senderName}: ${it.content}" } ?: group.description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
+                Icon(
+                    imageVector = Icons.Rounded.DeleteOutline,
+                    contentDescription = "Delete group",
+                    tint = colors.textSecondary,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
+        if (members.isNotEmpty()) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(members, key = { it.id }) { m ->
                     val c = Color(m.accentHex)
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = c.copy(alpha = 0.14f),
-                    ) {
+                    AikoLightPill(containerColor = c.copy(alpha = 0.14f)) {
                         Text(
                             text = m.handle,
                             style = MaterialTheme.typography.labelSmall,
                             color = c,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                         )
                     }
                 }
@@ -609,7 +583,7 @@ private fun CreateBotDialog(
     AikoDialog(
         visible = true,
         onDismissRequest = onDismiss,
-        title = { Text("Create Custom Bot", style = MaterialTheme.typography.headlineSmall) },
+        title = { Text("Create Custom Bot", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
@@ -646,7 +620,7 @@ private fun CreateBotDialog(
                         val selected = selectedAccent == hex
                         Box(
                             modifier = Modifier
-                                .size(28.dp)
+                                .size(26.dp)
                                 .clip(CircleShape)
                                 .background(Color(hex))
                                 .border(
@@ -684,7 +658,7 @@ private fun CreateGroupDialog(
     AikoDialog(
         visible = true,
         onDismissRequest = onDismiss,
-        title = { Text("New Multi-Bot Group", style = MaterialTheme.typography.headlineSmall) },
+        title = { Text("New Multi-Bot Group", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(

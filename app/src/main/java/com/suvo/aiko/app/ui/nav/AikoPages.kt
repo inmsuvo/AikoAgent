@@ -411,8 +411,9 @@ data object AikoShellPage : AikoPage {
 
 data class GrokBotDmPage(
     val botId: String,
+    val initialPrompt: String? = null,
 ) : AikoPage {
-    override val routeKey: String = "grok-dm:$botId"
+    override val routeKey: String = "grok-dm:$botId:${initialPrompt?.hashCode() ?: 0}"
     override val titleSpec: PageTitleSpec = NoTitle
     override val leftAction: TopBarActionSpec? = null
     override val rightAction: TopBarActionSpec? = null

@@ -11,6 +11,8 @@ import com.suvo.aiko.api.model.ApprovalDecision
 import com.suvo.aiko.api.model.ApprovalRequest
 import com.suvo.aiko.api.model.TurnBlock
 import com.suvo.aiko.api.model.TurnOutcome
+import com.suvo.aiko.app.safety.MuseSafetyRepository
+import com.suvo.aiko.app.safety.SafetyPolicyVerdict
 import com.suvo.aiko.service.requireService
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.Job
@@ -166,6 +168,19 @@ class GroupChatViewModel : ViewModel() {
 
         val approver = object : Approver {
             override suspend fun decide(request: ApprovalRequest): ApprovalDecision {
+                if (request is ApprovalRequest.ToolExecution) {
+                    when (val verdict = MuseSafetyRepository.evaluateToolPolicy(request.toolName, request.command)) {
+                        SafetyPolicyVerdict.AutoAllow -> {
+                            MuseSafetyRepository.recordAudit(bot.name, "TOOL:${request.toolName}", request.command.take(60), "AUTO_ALLOWED")
+                            return ApprovalDecision.Allow
+                        }
+                        is SafetyPolicyVerdict.AutoBlock -> {
+                            MuseSafetyRepository.recordAudit(bot.name, "TOOL:${request.toolName}", request.command.take(60), "BLOCKED: ${verdict.reason}")
+                            return ApprovalDecision.Deny
+                        }
+                        SafetyPolicyVerdict.RequireApproval -> Unit
+                    }
+                }
                 return suspendCancellableCoroutine { cont ->
                     approvalContinuation = cont
                     _uiState.update {

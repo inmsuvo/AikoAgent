@@ -31,7 +31,7 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun AikoShellScreen(
     activeConversationId: String?,
-    onOpenBotDm: (AikoBotProfile) -> Unit,
+    onOpenBotDm: (AikoBotProfile, String?) -> Unit,
     onOpenGroup: (String) -> Unit,
     onOpenTeachByDemo: () -> Unit,
     onOpenVirtualDisplayPicker: (String) -> Unit,
@@ -39,7 +39,6 @@ internal fun AikoShellScreen(
     onOpenAdvancedSettings: () -> Unit,
     onLaunchHomeChat: () -> Unit,
 ) {
-    // Load local JSON stores off the main thread so startup has zero UI jank
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) {
             AikoBotRepository.ensureLoaded()
@@ -60,7 +59,6 @@ internal fun AikoShellScreen(
 
     AikoTheme {
         val colors = AikoThemeTokens.colors
-        // Real Column layout: content gets exact remaining height above dock — mathematically impossible to overlap!
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -81,7 +79,7 @@ internal fun AikoShellScreen(
                     )
 
                     1 -> BotsHubContent(
-                        onOpenBotDm = onOpenBotDm,
+                        onOpenBotDm = { bot -> onOpenBotDm(bot, null) },
                         onOpenGroup = onOpenGroup,
                         onOpenTeachByDemo = onOpenTeachByDemo,
                     )
@@ -102,7 +100,7 @@ internal fun AikoShellScreen(
                             )
                             val operator = AikoBotRepository.getBot("aiko_operator")
                                 ?: AikoBotRepository.getActiveBot()
-                            onOpenBotDm(operator)
+                            onOpenBotDm(operator, taskPrompt)
                         },
                     )
                 }

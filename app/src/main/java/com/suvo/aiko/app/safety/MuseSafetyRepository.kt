@@ -10,6 +10,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.util.Locale
 import java.util.UUID
 
 @Serializable
@@ -17,6 +18,12 @@ enum class AppPermissionMode {
     ALLOW,
     ASK,
     BLOCK,
+}
+
+sealed interface SafetyPolicyVerdict {
+    data object AutoAllow : SafetyPolicyVerdict
+    data object RequireApproval : SafetyPolicyVerdict
+    data class AutoBlock(val reason: String) : SafetyPolicyVerdict
 }
 
 @Serializable
@@ -74,7 +81,7 @@ object MuseSafetyRepository {
         MuseGuardrail(
             id = "guard_shell",
             title = "Destructive Shell Guard",
-            description = "Block or confirm rm -rf, package uninstall, and system settings mutations.",
+            description = "Block rm -rf, package uninstall, and system settings mutations.",
             enabled = true,
         ),
         MuseGuardrail(
@@ -126,6 +133,39 @@ object MuseSafetyRepository {
             }
             hydrated = true
         }
+    }
+
+    fun evaluateToolPolicy(toolName: String, command: String): SafetyPolicyVerdict {
+        ensureLoaded()
+        val combined = "$toolName $command".lowercase(Locale.ROOT)
+        val activeRules = _guardrails.value.filter { it.enabled }.map { it.id }.toSet()
+
+        if ("guard_shell" in activeRules) {
+            val destructivePatterns = listOf("rm -rf", "pm uninstall", "pm clear", "reboot", "format", "mkfs")
+            if (destructivePatterns.any { combined.contains(it) }) {
+                return SafetyPolicyVerdict.AutoBlock("Blocked by Destructive Shell Guard")
+            }
+        }
+
+        if ("guard_credentials" in activeRules) {
+            val credPatterns = listOf("password", "otp", "private_key", "id_rsa", "keystore", "seed phrase")
+            if (credPatterns.any { combined.contains(it) }) {
+                return SafetyPolicyVerdict.RequireApproval
+            }
+        }
+
+        val perms = _appPermissions.value
+        for ((pkg, mode) in perms) {
+            if (combined.contains(pkg.lowercase(Locale.ROOT))) {
+                return when (mode) {
+                    AppPermissionMode.BLOCK -> SafetyPolicyVerdict.AutoBlock("Blocked by Per-App policy ($pkg)")
+                    AppPermissionMode.ALLOW -> SafetyPolicyVerdict.AutoAllow
+                    AppPermissionMode.ASK -> SafetyPolicyVerdict.RequireApproval
+                }
+            }
+        }
+
+        return SafetyPolicyVerdict.RequireApproval
     }
 
     fun toggleGuardrail(id: String) {
