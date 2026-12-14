@@ -1,247 +1,89 @@
-import java.util.Properties
-
 plugins {
-    id("com.android.application") version "9.1.1"
-    id("org.jetbrains.kotlin.plugin.compose") version "2.2.0"
-    id("org.jetbrains.kotlin.plugin.serialization") version "2.2.0"
-    id("com.google.devtools.ksp")
-}
-
-ksp {
-    arg("room.schemaLocation", "$projectDir/schemas")
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 android {
-    namespace = "com.suvo.aiko.app"
-    compileSdk = 37
-
-    testOptions {
-        unitTests.isIncludeAndroidResources = true
-    }
+    namespace = "com.suvo.aiko"
+    compileSdk = 35
+    ndkVersion = "26.3.11579264"
 
     defaultConfig {
         applicationId = "com.suvo.aiko"
         minSdk = 26
-        targetSdk = 34
-        versionName = "2.2.0"
-        versionCode = 22
-        buildConfigField("String", "TELEMETRY_BASE_URL", "\"\"")
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        targetSdk = 35
+        versionCode = 1
+        versionName = "1.0.0"
 
-        ndk {
-            // WHY: release targets arm64 physical devices; x86_64 is debug-only for emulators.
-            abiFilters += "arm64-v8a"
-        }
-    }
-
-    val packingDir = File(System.getProperty("user.home"), ".android_packing")
-    val signingPropsFile = File(packingDir, "signing.properties")
-
-    signingConfigs {
-        create("release") {
-            if (signingPropsFile.exists()) {
-                val props = Properties().apply {
-                    signingPropsFile.inputStream().use { load(it) }
-                }
-                storeFile = File(packingDir, "aiko.jks")
-                storePassword = props.getProperty("RELEASE_STORE_PASSWORD")
-                keyAlias = props.getProperty("RELEASE_KEY_ALIAS")
-                keyPassword = props.getProperty("RELEASE_KEY_PASSWORD")
+        externalNativeBuild {
+            cmake {
+                cppFlags += listOf("-std=c++17", "-O2", "-Wall")
             }
+        }
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
         }
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = true
-            isShrinkResources = true
-            signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
         }
-        debug {
-            applicationIdSuffix = ".debug"
-            ndk {
-                abiFilters += "x86_64"
-            }
-        }
     }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+
     buildFeatures {
-        buildConfig = true
         compose = true
-        aidl = true
+        buildConfig = true
     }
 
-    packaging {
-        jniLibs {
-            useLegacyPackaging = true
-        }
-        resources {
-            excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
         }
     }
-
-    lint { checkReleaseBuilds = false }
 }
 
 dependencies {
-    implementation(project(":agent-runtime"))
-    implementation(project(":business:permission"))
-    implementation(project(":libs:shizuku"))
-    implementation(project(":business:files"))
-    implementation(project(":business:application"))
-    implementation(project(":business:notification"))
-    implementation(project(":business:remote"))
-    implementation(project(":ui-kit"))
-    implementation(project(":xposed-runtime"))
-    implementation(project(":libs:dex-compiler"))
-    implementation(project(":store"))
-    implementation(project(":xsettings"))
-    implementation(project(":libs:logging"))
-    implementation(project(":accessibility"))
-    implementation(project(":business:screen"))
-    implementation(project(":business:api"))
-    implementation(project(":business:screen"))
-    implementation(project(":business:agent"))
-    implementation(project(":remote-view"))
+    val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
+    implementation(composeBom)
 
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.3")
-    implementation(project(":libs:okia"))
+    implementation("androidx.core:core-ktx:1.15.0")
+    implementation("androidx.activity:activity-compose:1.9.3")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
+    implementation("androidx.work:work-runtime:2.10.0")
+
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.ui:ui-graphics")
+    implementation("androidx.compose.ui:ui-tooling-preview")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-core")
+    implementation("androidx.compose.material:material-icons-extended")
+
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 
-    implementation("androidx.room:room-runtime:2.7.2")
-    implementation("androidx.room:room-ktx:2.7.2")
-    ksp("androidx.room:room-compiler:2.7.2")
+    // Shizuku for Virtual Display & input -d <displayId> execution
+    implementation("dev.rikka.shizuku:api:13.1.5")
+    implementation("dev.rikka.shizuku:provider:13.1.5")
 
-    compileOnly("de.robv.android.xposed:api:82")
+    // Real GPU lens-refraction Liquid Glass
+    implementation("io.github.kyant0:backdrop:2.0.0-alpha03")
 
-    implementation("com.mikepenz:multiplatform-markdown-renderer-m3:0.41.0")
-
-    // WHY: pinned to the Kotlin 2.1 compatibility variant because 1.7.0+ requires Kotlin 2.4 while Aiko uses 2.2.0.
-    implementation("io.github.huarangmeng:latex-renderer:1.6.3-kt2.1.0")
-    implementation("io.github.huarangmeng:latex-fonts-katex:1.6.3-kt2.1.0")
-    implementation("com.google.android.material:material:1.12.0")
-    implementation("androidx.core:core-splashscreen:1.0.1")
-    implementation("androidx.annotation:annotation:1.9.1")
-    implementation("androidx.activity:activity-compose:1.4.0")
-    implementation("androidx.documentfile:documentfile:1.0.1")
-    implementation("androidx.webkit:webkit:1.12.1")
-
-    implementation("androidx.compose.material3:material3:1.5.0-alpha22")
-    implementation("androidx.compose.material:material-icons-core:1.7.8")
-    implementation("androidx.compose.material:material-icons-extended:1.7.8")
-    debugImplementation("androidx.compose.ui:ui-tooling:1.4.0")
-    implementation("androidx.compose.ui:ui-tooling-preview-android:1.8.3")
-
-    testImplementation("junit:junit:4.13.2")
-    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
-    testImplementation("androidx.room:room-testing:2.7.2")
-    testImplementation("org.robolectric:robolectric:4.15.1")
-    testImplementation("androidx.test:core:1.6.1")
-    androidTestImplementation("androidx.test:runner:1.6.2")
-    androidTestImplementation("androidx.test:core:1.6.1")
-    androidTestImplementation("androidx.test.ext:junit:1.2.1")
-}
-
-fun getAdbPath(): String {
-    val localProperties = Properties()
-    val localPropertiesFile = rootProject.file("local.properties")
-    if (localPropertiesFile.exists()) {
-        localPropertiesFile.inputStream().use { input ->
-            localProperties.load(input)
-        }
-    }
-    val sdkDir = localProperties.getProperty("sdk.dir")
-        ?: System.getenv("ANDROID_HOME")
-        ?: System.getenv("ANDROID_SDK_ROOT")
-        ?: File(System.getProperty("user.home"), "Library/Android/sdk").absolutePath
-    val adbFile = File(sdkDir, "platform-tools/adb")
-    return if (adbFile.exists()) adbFile.absolutePath else "adb"
-}
-
-val adbReverse = tasks.register("adbReverse") {
-    group = "custom"
-    description = "Execute adb reverse for port 8788 and 1234"
-
-    doLast {
-        val adbPath = getAdbPath()
-        println("Using ADB path: $adbPath")
-        try {
-            listOf("8788", "1234", "4004", "51337", "51338").forEach { port ->
-                ProcessBuilder(adbPath, "reverse", "tcp:$port", "tcp:$port")
-                    .inheritIO()
-                    .start()
-                    .waitFor()
-            }
-            println("ADB reverse successful.")
-        } catch (e: Exception) {
-            println("Failed to execute adb reverse: ${e.message}")
-        }
-    }
-}
-
-val adbForward = tasks.register("adbForward") {
-    group = "custom"
-    description = "Execute adb forward for port 879x"
-
-    doLast {
-        val adbPath = getAdbPath()
-        println("Using ADB path: $adbPath")
-        try {
-            listOf("8791", "8792").forEach { port ->
-                ProcessBuilder(adbPath, "forward", "tcp:$port", "tcp:$port")
-                    .inheritIO()
-                    .start()
-                    .waitFor()
-            }
-            println("ADB forward successful.")
-        } catch (e: Exception) {
-            println("Failed to execute adb forward: ${e.message}")
-        }
-    }
-}
-
-val startServer = tasks.register("startServer") {
-    group = "custom"
-    description = "Start simple python server"
-
-    doFirst {
-        println("Starting Python Server in background...")
-        val pythonCmds = listOf(
-            "python3",
-            "/usr/bin/python3",
-            "/usr/local/bin/python3",
-            "/opt/homebrew/bin/python3"
-        )
-        var started = false
-
-        for (cmd in pythonCmds) {
-            try {
-                ProcessBuilder(cmd, "server.py")
-                    .directory(file("../server"))
-                    .inheritIO()
-                    .start()
-                println("Python Server started successfully using: $cmd")
-                started = true
-                break
-            } catch (e: Exception) {
-            }
-        }
-
-        if (!started) {
-            println("Failed to start Python Server: python3 not found in common paths.")
-        }
-    }
-}
-
-tasks.configureEach {
-    if (name.startsWith("install") || name.startsWith("assemble")) {
-        dependsOn(adbForward)
-    }
+    debugImplementation("androidx.compose.ui:ui-tooling")
 }
