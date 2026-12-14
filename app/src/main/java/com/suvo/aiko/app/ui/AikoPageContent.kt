@@ -34,6 +34,12 @@ import com.suvo.aiko.app.ui.nav.StartupPage
 import com.suvo.aiko.app.ui.nav.TakeoverRuleDetailPage
 import com.suvo.aiko.app.ui.nav.TextActionDetailPage
 import com.suvo.aiko.app.ui.nav.ViewerPage
+import com.suvo.aiko.app.ui.bots.BotsHubScreen
+import com.suvo.aiko.app.ui.bots.GroupChatScreen
+import com.suvo.aiko.app.ui.bots.TeachByDemoScreen
+import com.suvo.aiko.app.ui.nav.BotsHubPage
+import com.suvo.aiko.app.ui.nav.GroupChatPage
+import com.suvo.aiko.app.ui.nav.TeachByDemoPage
 import com.suvo.aiko.app.ui.nav.VirtualDisplayPage
 import com.suvo.aiko.app.ui.nav.AikoPage
 import com.suvo.aiko.app.ui.route.BuiltinToolGroupDetailRoute
@@ -231,6 +237,23 @@ fun AikoPageContent(
         is VirtualDisplayPage -> VirtualDisplayPageRoute(
             page = page,
             onBack = onPop,
+        )
+
+        BotsHubPage -> BotsHubScreen(
+            onBack = onPop,
+            onOpenBotDm = { _ -> onPop() },
+            onOpenGroup = { groupId -> onPush(GroupChatPage(groupId)) },
+            onOpenTeachByDemo = { onPush(TeachByDemoPage) },
+        )
+
+        is GroupChatPage -> GroupChatScreen(
+            groupId = page.groupId,
+            onBack = onPop,
+        )
+
+        TeachByDemoPage -> TeachByDemoScreen(
+            onBack = onPop,
+            onRunPlaybookInHome = { onResetTo(HomePage) },
         )
     }
 }

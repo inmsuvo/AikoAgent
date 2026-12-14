@@ -9,6 +9,7 @@ import com.suvo.aiko.accessibility.driver.SystemAccessibilityDriver
 import com.suvo.aiko.api.telemetry.Metrics
 import com.suvo.aiko.app.screen.AppScreens
 import com.suvo.aiko.app.screen.PhonePointer
+import com.suvo.aiko.app.demo.TeachByDemoRecorder
 import com.suvo.aiko.app.screen.VirtualDisplayCard
 
 class AikoAccessibilityService : AccessibilityService() {
@@ -27,7 +28,9 @@ class AikoAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        val type = event?.eventType ?: return
+        val safeEvent = event ?: return
+        TeachByDemoRecorder.onAccessibilityEvent(this, safeEvent)
+        val type = safeEvent.eventType
         if (type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED ||
             type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
             type == AccessibilityEvent.TYPE_WINDOWS_CHANGED ||

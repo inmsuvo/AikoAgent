@@ -73,12 +73,16 @@ fun HomePageContent(
     onActiveConversationChanged: (String?) -> Unit,
     onOpenHistory: () -> Unit,
     onOpenVirtualDisplay: (String) -> Unit = {},
+    onOpenBotsHub: () -> Unit = {},
+    onOpenTeachByDemo: () -> Unit = {},
     onOpenSettings: () -> Unit,
 ) {
     val viewModel = pageViewModel<HomeChatViewModel>()
     val latestViewModel by rememberUpdatedState(viewModel)
     val latestOnOpenHistory by rememberUpdatedState(onOpenHistory)
     val latestOnOpenVirtualDisplay by rememberUpdatedState(onOpenVirtualDisplay)
+    val latestOnOpenBotsHub by rememberUpdatedState(onOpenBotsHub)
+    val latestOnOpenTeachByDemo by rememberUpdatedState(onOpenTeachByDemo)
     val latestOnOpenSettings by rememberUpdatedState(onOpenSettings)
     val latestOnConversationSelectionConsumed by rememberUpdatedState(
         onConversationSelectionConsumed
@@ -334,6 +338,8 @@ fun HomePageContent(
         onOpenVirtualDisplay = {
             latestViewModel.sendIntent(HomeChatIntent.OpenVirtualDisplay)
         },
+        onOpenBotsHub = latestOnOpenBotsHub,
+        onOpenTeachByDemo = latestOnOpenTeachByDemo,
         onOpenSettings = latestOnOpenSettings,
         titleContent = titleContent,
     )
@@ -493,6 +499,9 @@ fun HomePageContent(
         onTerminateVirtualDisplay = {
             viewModel.sendIntent(HomeChatIntent.RequestTerminateVirtualDisplay)
         },
+        onResolveApproval = { decision ->
+            viewModel.sendIntent(HomeChatIntent.ResolveApproval(decision))
+        },
     )
 
     AikoConfirmationDialog(
@@ -521,11 +530,7 @@ fun HomePageContent(
 
     when (val request = uiState.pendingApproval) {
         is ApprovalRequest.ToolExecution -> {
-            ToolPermissionDialog(
-                request = request,
-                onAllow = { viewModel.sendIntent(HomeChatIntent.ResolveApproval(ApprovalDecision.Allow)) },
-                onDeny = { viewModel.sendIntent(HomeChatIntent.ResolveApproval(ApprovalDecision.Deny)) },
-            )
+            // Rendered inline above the chat composer via InlineToolApprovalCard.
         }
 
         is ApprovalRequest.ScreenControlConsent -> {

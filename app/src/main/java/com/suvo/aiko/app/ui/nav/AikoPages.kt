@@ -368,3 +368,28 @@ data class VirtualDisplayPage(
     override val rightAction: TopBarActionSpec? = null
 }
 
+data object BotsHubPage : AikoPage {
+    override val routeKey: String = "bots-hub"
+    override val titleSpec: PageTitleSpec = TextTitle("Aiko Bots & Groups")
+    override val leftAction: TopBarActionSpec =
+        TopBarActionSpec(icon = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back Button")
+    override val rightAction: TopBarActionSpec? = null
+}
+
+data class GroupChatPage(
+    val groupId: String,
+) : AikoPage {
+    override val routeKey: String = "group-chat:$groupId"
+    override val titleSpec: PageTitleSpec = TextTitle("Group Chat")
+    override val leftAction: TopBarActionSpec =
+        TopBarActionSpec(icon = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back Button")
+    override val rightAction: TopBarActionSpec? = null
+}
+
+data object TeachByDemoPage : AikoPage {
+    override val routeKey: String = "teach-by-demo"
+    override val titleSpec: PageTitleSpec = TextTitle("Teach by Demo")
+    override val leftAction: TopBarActionSpec =
+        TopBarActionSpec(icon = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back Button")
+    override val rightAction: TopBarActionSpec? = null
+}

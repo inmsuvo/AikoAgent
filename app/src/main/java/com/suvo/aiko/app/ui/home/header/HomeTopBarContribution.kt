@@ -20,6 +20,8 @@ internal fun HomeTopBarContribution(
     onOpenHistory: () -> Unit,
     onNewConversation: () -> Unit,
     onOpenVirtualDisplay: () -> Unit,
+    onOpenBotsHub: () -> Unit = {},
+    onOpenTeachByDemo: () -> Unit = {},
     onOpenSettings: () -> Unit,
     titleContent: @Composable () -> Unit,
 ) {
@@ -69,6 +71,26 @@ internal fun HomeTopBarContribution(
                             onDismissConfigMenu()
                         }
                         onOpenVirtualDisplay()
+                    },
+                ),
+                PageChromeMenuItem(
+                    key = "bots_hub",
+                    title = "Bots & Groups",
+                    onClick = {
+                        if (isConfigMenuVisible) {
+                            onDismissConfigMenu()
+                        }
+                        onOpenBotsHub()
+                    },
+                ),
+                PageChromeMenuItem(
+                    key = "teach_by_demo",
+                    title = "Teach by Demo",
+                    onClick = {
+                        if (isConfigMenuVisible) {
+                            onDismissConfigMenu()
+                        }
+                        onOpenTeachByDemo()
                     },
                 ),
                 PageChromeMenuItem(

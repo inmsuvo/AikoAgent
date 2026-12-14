@@ -77,6 +77,8 @@ import com.suvo.aiko.app.ui.model.home.HomeChatFile
 import com.suvo.aiko.app.ui.model.home.HomeChatImage
 import com.suvo.aiko.app.ui.model.home.HomeChatUiState
 import com.suvo.aiko.app.ui.model.home.HomeVirtualDisplayUiState
+import com.suvo.aiko.api.model.ApprovalDecision
+import com.suvo.aiko.api.model.ApprovalRequest
 import com.suvo.aiko.app.ui.model.home.MessageActionsDisplay
 import kotlinx.coroutines.launch
 
@@ -124,6 +126,7 @@ internal fun HomePageContentBody(
     virtualDisplayState: HomeVirtualDisplayUiState? = null,
     onOpenVirtualDisplay: () -> Unit = {},
     onTerminateVirtualDisplay: () -> Unit = {},
+    onResolveApproval: (ApprovalDecision) -> Unit = {},
 ) {
     val restingBottomClearance = composerGap * 2 + composerHeight.value
     val bottomClearance = composerBottomPadding + composerHeight.value + composerGap
@@ -381,14 +384,25 @@ internal fun HomePageContentBody(
                 onExpandedChange = { isComposerTextExpanded = it },
                 topAmbientColors = virtualDisplayAmbientColors,
                 topAmbientAnimating = !(virtualDisplayState?.isOverlayExpanded ?: false),
-                topContent = virtualDisplayState?.let { vdState ->
+                topContent = if (virtualDisplayState != null || uiState.pendingApproval is ApprovalRequest.ToolExecution) {
                     {
-                        HomeVirtualDisplayDock(
-                            state = vdState,
-                            onOpen = onOpenVirtualDisplay,
-                            onTerminate = onTerminateVirtualDisplay,
-                        )
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            InlineToolApprovalCard(
+                                request = uiState.pendingApproval as? ApprovalRequest.ToolExecution,
+                                onAllow = { onResolveApproval(ApprovalDecision.Allow) },
+                                onDeny = { onResolveApproval(ApprovalDecision.Deny) },
+                            )
+                            virtualDisplayState?.let { vdState ->
+                                HomeVirtualDisplayDock(
+                                    state = vdState,
+                                    onOpen = onOpenVirtualDisplay,
+                                    onTerminate = onTerminateVirtualDisplay,
+                                )
+                            }
+                        }
                     }
+                } else {
+                    null
                 },
             )
 

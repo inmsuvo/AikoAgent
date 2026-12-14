@@ -4,6 +4,8 @@ import androidx.compose.runtime.Composable
 import com.suvo.aiko.app.ui.home.HomePageContent
 import com.suvo.aiko.app.ui.nav.ConversationHistoryPage
 import com.suvo.aiko.app.ui.nav.SettingsHomePage
+import com.suvo.aiko.app.ui.nav.BotsHubPage
+import com.suvo.aiko.app.ui.nav.TeachByDemoPage
 import com.suvo.aiko.app.ui.nav.VirtualDisplayPage
 import com.suvo.aiko.app.ui.nav.AikoPage
 
@@ -26,6 +28,12 @@ internal fun HomePageRoute(
         },
         onOpenVirtualDisplay = { conversationId ->
             onPush(VirtualDisplayPage(conversationId))
+        },
+        onOpenBotsHub = {
+            onPush(BotsHubPage)
+        },
+        onOpenTeachByDemo = {
+            onPush(TeachByDemoPage)
         },
         onOpenSettings = {
             onPush(SettingsHomePage)
