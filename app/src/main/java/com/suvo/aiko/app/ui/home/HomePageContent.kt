@@ -75,6 +75,7 @@ fun HomePageContent(
     onOpenVirtualDisplay: (String) -> Unit = {},
     onOpenBotsHub: () -> Unit = {},
     onOpenTeachByDemo: () -> Unit = {},
+    onOpenDuetHub: () -> Unit = {},
     onOpenSettings: () -> Unit,
 ) {
     val viewModel = pageViewModel<HomeChatViewModel>()
@@ -83,6 +84,7 @@ fun HomePageContent(
     val latestOnOpenVirtualDisplay by rememberUpdatedState(onOpenVirtualDisplay)
     val latestOnOpenBotsHub by rememberUpdatedState(onOpenBotsHub)
     val latestOnOpenTeachByDemo by rememberUpdatedState(onOpenTeachByDemo)
+    val latestOnOpenDuetHub by rememberUpdatedState(onOpenDuetHub)
     val latestOnOpenSettings by rememberUpdatedState(onOpenSettings)
     val latestOnConversationSelectionConsumed by rememberUpdatedState(
         onConversationSelectionConsumed
@@ -340,6 +342,7 @@ fun HomePageContent(
         },
         onOpenBotsHub = latestOnOpenBotsHub,
         onOpenTeachByDemo = latestOnOpenTeachByDemo,
+        onOpenDuetHub = latestOnOpenDuetHub,
         onOpenSettings = latestOnOpenSettings,
         titleContent = titleContent,
     )

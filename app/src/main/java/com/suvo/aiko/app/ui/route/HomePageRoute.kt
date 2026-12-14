@@ -5,6 +5,7 @@ import com.suvo.aiko.app.ui.home.HomePageContent
 import com.suvo.aiko.app.ui.nav.ConversationHistoryPage
 import com.suvo.aiko.app.ui.nav.SettingsHomePage
 import com.suvo.aiko.app.ui.nav.BotsHubPage
+import com.suvo.aiko.app.ui.nav.DuetHubPage
 import com.suvo.aiko.app.ui.nav.TeachByDemoPage
 import com.suvo.aiko.app.ui.nav.VirtualDisplayPage
 import com.suvo.aiko.app.ui.nav.AikoPage
@@ -34,6 +35,9 @@ internal fun HomePageRoute(
         },
         onOpenTeachByDemo = {
             onPush(TeachByDemoPage)
+        },
+        onOpenDuetHub = {
+            onPush(DuetHubPage)
         },
         onOpenSettings = {
             onPush(SettingsHomePage)

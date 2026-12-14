@@ -22,6 +22,7 @@ internal fun HomeTopBarContribution(
     onOpenVirtualDisplay: () -> Unit,
     onOpenBotsHub: () -> Unit = {},
     onOpenTeachByDemo: () -> Unit = {},
+    onOpenDuetHub: () -> Unit = {},
     onOpenSettings: () -> Unit,
     titleContent: @Composable () -> Unit,
 ) {
@@ -91,6 +92,16 @@ internal fun HomeTopBarContribution(
                             onDismissConfigMenu()
                         }
                         onOpenTeachByDemo()
+                    },
+                ),
+                PageChromeMenuItem(
+                    key = "duet_hub",
+                    title = "Brief, Rules & Memory",
+                    onClick = {
+                        if (isConfigMenuVisible) {
+                            onDismissConfigMenu()
+                        }
+                        onOpenDuetHub()
                     },
                 ),
                 PageChromeMenuItem(

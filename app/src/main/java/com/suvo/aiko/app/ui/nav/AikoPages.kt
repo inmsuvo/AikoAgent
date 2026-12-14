@@ -393,3 +393,11 @@ data object TeachByDemoPage : AikoPage {
         TopBarActionSpec(icon = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back Button")
     override val rightAction: TopBarActionSpec? = null
 }
+
+data object DuetHubPage : AikoPage {
+    override val routeKey: String = "duet-hub"
+    override val titleSpec: PageTitleSpec = TextTitle("Brief, Rules & Memory")
+    override val leftAction: TopBarActionSpec =
+        TopBarActionSpec(icon = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back Button")
+    override val rightAction: TopBarActionSpec? = null
+}

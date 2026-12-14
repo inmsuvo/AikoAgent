@@ -37,6 +37,8 @@ import com.suvo.aiko.app.ui.nav.ViewerPage
 import com.suvo.aiko.app.ui.bots.BotsHubScreen
 import com.suvo.aiko.app.ui.bots.GroupChatScreen
 import com.suvo.aiko.app.ui.bots.TeachByDemoScreen
+import com.suvo.aiko.app.ui.duet.DuetHubScreen
+import com.suvo.aiko.app.ui.nav.DuetHubPage
 import com.suvo.aiko.app.ui.nav.BotsHubPage
 import com.suvo.aiko.app.ui.nav.GroupChatPage
 import com.suvo.aiko.app.ui.nav.TeachByDemoPage
@@ -254,6 +256,10 @@ fun AikoPageContent(
         TeachByDemoPage -> TeachByDemoScreen(
             onBack = onPop,
             onRunPlaybookInHome = { onResetTo(HomePage) },
+        )
+
+        DuetHubPage -> DuetHubScreen(
+            onBack = onPop,
         )
     }
 }
