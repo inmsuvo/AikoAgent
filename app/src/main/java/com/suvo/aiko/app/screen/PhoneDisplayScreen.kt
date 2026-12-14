@@ -1,0 +1,116 @@
+package com.suvo.aiko.app.screen
+
+import com.suvo.aiko.accessibility.port.A11yDisplayScreen
+import com.suvo.aiko.accessibility.port.DefaultDisplayPort
+import com.suvo.aiko.accessibility.table.DisplayNodeTable
+import com.suvo.aiko.api.screen.ActResult
+import com.suvo.aiko.api.screen.ActionStatus
+import com.suvo.aiko.api.screen.ImageFrame
+import com.suvo.aiko.api.screen.NodeInfo
+import com.suvo.aiko.api.screen.PhoneScreenId
+import com.suvo.aiko.api.screen.PointerAction
+import com.suvo.aiko.api.screen.ScreenAction
+import com.suvo.aiko.api.screen.ScreenImageUnavailable
+import com.suvo.aiko.api.screen.ScreenInfo
+import com.suvo.aiko.api.screen.ScreenKind
+import com.suvo.aiko.api.screen.ScreenSnapshot
+import com.suvo.aiko.api.screen.ScreenTreeUnavailable
+import com.suvo.aiko.api.screen.ShowResult
+import com.suvo.aiko.api.screen.ShowTarget
+import com.suvo.aiko.api.screen.Target
+import com.suvo.aiko.app.ui.viewer.InAppPreviewBridge
+import com.suvo.aiko.chat.agentic.device.AppLauncher
+import com.suvo.aiko.chat.agentic.device.UriOpener
+
+class PhoneDisplayScreen(
+    port: DefaultDisplayPort = DefaultDisplayPort(),
+    nodes: DisplayNodeTable = DisplayNodeTable(),
+    private val access: PhoneScreenAccess = PhoneScreenAccess(),
+) : A11yDisplayScreen(PhoneScreenId, ScreenKind.Phone, port, nodes) {
+
+    private val pointer: PhonePointerPlay = PhonePointer.play
+
+    fun info(): ScreenInfo {
+        val (width, height) = port.getDisplayMetrics()
+        return ScreenInfo(id, kind, width, height)
+    }
+
+    override suspend fun snapshot(): ScreenSnapshot {
+        access.prepare(PhoneScreenAccess.Need.Control)?.let { denied ->
+            throw ScreenTreeUnavailable(denied.message)
+        }
+        return super.snapshot()
+    }
+
+    override suspend fun image(): ImageFrame {
+        access.prepare(PhoneScreenAccess.Need.Capture)?.let { denied ->
+            throw ScreenImageUnavailable(denied.code, denied.message)
+        }
+        return super.image()
+    }
+
+    override suspend fun act(action: ScreenAction): ActResult {
+        access.prepare(PhoneScreenAccess.Need.Control)?.let { denied ->
+            return ActResult.Failed(denied.code, null)
+        }
+        return when (val cue = phoneCue(action, ::locate)) {
+            is PhoneCue.Reject -> ActResult.Failed(cue.code, null)
+            PhoneCue.Skip -> super.act(action)
+            is PhoneCue.Arrive -> pointer.afterArrival(cue.x.toFloat(), cue.y.toFloat()) {
+                super.act(action)
+            }
+            is PhoneCue.Glide -> pointer.glide(
+                cue.x1.toFloat(),
+                cue.y1.toFloat(),
+                cue.x2.toFloat(),
+                cue.y2.toFloat(),
+                cue.durationMs,
+            ) {
+                acted(
+                    port.inject(
+                        PointerAction.Swipe(cue.x1, cue.y1, cue.x2, cue.y2, cue.durationMs),
+                    ),
+                )
+            }
+        }
+    }
+
+    private fun locate(target: Target): Pair<Int, Int>? {
+        return when (target) {
+            is Target.Point -> target.x to target.y
+            is Target.Node -> nodes.resolve(target.token)?.let(::centerOf)
+        }
+    }
+
+    private suspend fun acted(status: ActionStatus): ActResult {
+        return when (status) {
+            ActionStatus.Done -> ActResult.Done(snapshot(), tabs = null)
+            is ActionStatus.Failed -> ActResult.Failed(status.code, null)
+        }
+    }
+
+    private fun centerOf(node: NodeInfo): Pair<Int, Int> {
+        val bounds = node.bounds
+        return (bounds.left + bounds.right) / 2 to (bounds.top + bounds.bottom) / 2
+    }
+
+    override suspend fun show(target: ShowTarget): ShowResult {
+        access.prepare(PhoneScreenAccess.Need.OpenApp)?.let { denied ->
+            return ShowResult.Failed(denied.code)
+        }
+        return when (target) {
+            is ShowTarget.PackageName -> AppLauncher.launch(packageName = target.packageName, appName = null)
+            is ShowTarget.Uri -> UriOpener.open(target.uri)
+            is ShowTarget.InAppPreview -> showInAppPreview(target.url)
+        }
+    }
+
+    private fun showInAppPreview(url: String): ShowResult {
+        val trimmed = url.trim()
+        if (trimmed.isBlank()) {
+            return ShowResult.Failed("MISSING_REQUIRED_FIELD")
+        }
+        InAppPreviewBridge.open(trimmed)
+        return ShowResult.Shown("Preview opened.")
+    }
+}

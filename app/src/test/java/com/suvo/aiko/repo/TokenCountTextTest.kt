@@ -1,0 +1,47 @@
+package com.suvo.aiko.repo
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class TokenCountTextTest {
+
+    @Test
+    fun parse_plainNumbers() {
+        assertEquals(128_000L, TokenCountText.parse("128000"))
+        assertEquals(1_000L, TokenCountText.parse("1000"))
+        assertEquals(1_048_576L, TokenCountText.parse("1048576"))
+    }
+
+    @Test
+    fun parse_suffixes_caseAndSpaceInsensitive() {
+        assertEquals(1_000_000L, TokenCountText.parse("1M"))
+        assertEquals(1_000_000L, TokenCountText.parse("1 m"))
+        assertEquals(1_000_000L, TokenCountText.parse("  1m "))
+        assertEquals(200_000L, TokenCountText.parse("200k"))
+        assertEquals(1_000L, TokenCountText.parse("1K"))
+        assertEquals(2_000_000_000L, TokenCountText.parse("2b"))
+        assertEquals(2_000_000_000L, TokenCountText.parse("2 B"))
+    }
+
+    @Test
+    fun parse_rejectsInvalid() {
+        assertNull(TokenCountText.parse(""))
+        assertNull(TokenCountText.parse("   "))
+        assertNull(TokenCountText.parse("abc"))
+        assertNull(TokenCountText.parse("-5"))
+        assertNull(TokenCountText.parse("1.5k"))
+        assertNull(TokenCountText.parse("1x"))
+        assertNull(TokenCountText.parse("k"))
+        assertNull(TokenCountText.parse("1kb"))
+    }
+
+    @Test
+    fun parse_rejectsOverflow() {
+        assertNull(TokenCountText.parse("99999999999999999999b"))
+        assertNull(TokenCountText.parse("92233720368547758b"))
+        // WHY: 1e17 * 1e3 overflows Long to a positive wrapped value (+7.7e18) and must still be rejected.
+        assertNull(TokenCountText.parse("100000000000000000k"))
+        assertEquals(9_223_372_036_000_000_000L, TokenCountText.parse("9223372036b"))
+    }
+}

@@ -1,0 +1,219 @@
+package com.suvo.aiko.backup
+
+import android.content.Context
+import com.suvo.aiko.store.StoreDescriptorRegistry
+import com.suvo.aiko.api.util.tryOrNull
+import com.suvo.aiko.app.conversation.ConversationEntity
+import com.suvo.aiko.app.conversation.ConversationEntryEntity
+import com.suvo.aiko.app.conversation.ConversationRepo
+import com.suvo.aiko.app.ui.model.ThemeController
+import com.suvo.aiko.repo.SkillApi
+import com.suvo.aiko.mod.dynamic.HookStore
+import com.suvo.aiko.repo.XRepo
+import java.io.File
+import java.nio.file.Files
+
+internal interface BackupStore {
+    suspend fun read(groups: Set<BackupGroup> = BackupGroup.entries.toSet()): BackupSnapshot
+    fun imageDir(): File
+    fun scratchDir(): File
+    suspend fun writeDocument(partition: BackupPartition, json: String)
+    suspend fun writeConversations(
+        conversations: List<ConversationBackup>,
+        entries: List<EntryBackup>,
+        deleteIds: List<String>,
+        appStateJson: String,
+        imageFiles: Map<String, ByteArray>,
+    )
+    suspend fun writeSkills(
+        statusJson: String,
+        skills: List<SkillSnapshot>,
+        deleteIds: List<String>,
+    )
+    suspend fun writeHooks(
+        suites: List<HookSuiteSnapshot>,
+        deleteIds: List<String>,
+    )
+}
+
+internal fun BackupPartition.storeId(): String? {
+    return when (this) {
+        BackupPartition.Memory -> StoreDescriptorRegistry.AGENT_MAIN_MEMORY_ID
+        BackupPartition.Models -> StoreDescriptorRegistry.LLM_CONFIGS_ID
+        BackupPartition.Preferences -> StoreDescriptorRegistry.APP_STATE_ID
+        BackupPartition.UiStyles -> StoreDescriptorRegistry.UI_STYLES_ID
+        BackupPartition.McpServers -> StoreDescriptorRegistry.TOOLS_MCP_SERVERS_ID
+        BackupPartition.McpService -> StoreDescriptorRegistry.TOOLS_MCP_SERVICE_ID
+        BackupPartition.BuiltinTools -> StoreDescriptorRegistry.TOOLS_BUILTIN_ID
+        BackupPartition.PyTools -> StoreDescriptorRegistry.TOOLS_PY_ID
+        BackupPartition.TextActions -> StoreDescriptorRegistry.TOOLS_TEXT_ACTIONS_ID
+        BackupPartition.QuickPrompts -> StoreDescriptorRegistry.PROMPTS_QUICK_ID
+        BackupPartition.ExecutionRules -> StoreDescriptorRegistry.RULES_EXECUTION_ID
+        BackupPartition.TakeoverRules -> StoreDescriptorRegistry.RULES_TAKEOVER_ID
+        BackupPartition.MaskingRules -> StoreDescriptorRegistry.RULES_MASKING_ID
+        BackupPartition.Conversations, BackupPartition.Skills, BackupPartition.Hooks -> null
+    }
+}
+
+internal fun writeImageIfAbsent(imageDir: File, path: String, bytes: ByteArray): Boolean {
+    val root = imageDir.canonicalFile
+    root.mkdirs()
+    val file = File(path).canonicalFile
+    if (!staysInside(root, file)) error("image path escapes cache")
+    if (file.isFile) return false
+    file.parentFile?.mkdirs()
+    file.writeBytes(bytes)
+    return true
+}
+
+internal fun writeSkillTree(
+    skillsRoot: File,
+    statusJson: String,
+    skills: List<SkillSnapshot>,
+    deleteIds: List<String>,
+) {
+    val root = skillsRoot.canonicalFile
+    root.mkdirs()
+    deleteIds.forEach { id -> deleteSkillDir(root, id) }
+    skills.forEach { skill ->
+        if (!safeSkillId(skill.id)) return@forEach
+        deleteSkillDir(root, skill.id)
+        skill.files.forEach { (relative, bytes) ->
+            if (!safeRelative(relative)) return@forEach
+            val target = File(root, "${skill.id}/$relative").canonicalFile
+            if (!staysInside(root, target)) return@forEach
+            target.parentFile?.mkdirs()
+            target.writeBytes(bytes)
+        }
+    }
+    val statusFile = tryOrNull { File(root, "status.json").canonicalFile } ?: error("status")
+    if (statusFile.parentFile?.path != root.path) error("status escapes skills root")
+    statusFile.writeText(statusJson, Charsets.UTF_8)
+}
+
+internal fun writeHookTree(
+    hooksRoot: File,
+    suites: List<HookSuiteSnapshot>,
+    deleteIds: List<String>,
+) {
+    val root = hooksRoot.canonicalFile
+    root.mkdirs()
+    deleteIds.forEach { name -> deleteHookDir(root, name) }
+    suites.forEach { suite ->
+        if (!HookStore.isValidSuiteName(suite.name)) return@forEach
+        deleteHookDir(root, suite.name)
+        suite.files.forEach { (relative, bytes) ->
+            if (!safeHookFile(relative)) return@forEach
+            val target = File(root, "${suite.name}/$relative").canonicalFile
+            if (!staysInside(root, target)) return@forEach
+            target.parentFile?.mkdirs()
+            target.writeBytes(bytes)
+        }
+    }
+}
+
+internal class LiveBackupStore(
+    private val context: Context,
+) : BackupStore {
+    override suspend fun read(groups: Set<BackupGroup>): BackupSnapshot = BackupLiveSource.read(groups)
+
+    override fun imageDir(): File = File(context.filesDir, IMAGE_CACHE_DIR)
+
+    override fun scratchDir(): File = context.cacheDir
+
+    override suspend fun writeDocument(partition: BackupPartition, json: String) {
+        val storeId = partition.storeId() ?: error(partition.id)
+        XRepo.writeJson(storeId, json)
+    }
+
+    override suspend fun writeConversations(
+        conversations: List<ConversationBackup>,
+        entries: List<EntryBackup>,
+        deleteIds: List<String>,
+        appStateJson: String,
+        imageFiles: Map<String, ByteArray>,
+    ) {
+        imageFiles.forEach { (path, bytes) -> writeImageIfAbsent(imageDir(), path, bytes) }
+        ConversationRepo.applyBackup(
+            deleteIds = deleteIds,
+            conversations = conversations.map { it.toEntity() },
+            entries = entries.map { it.toEntity() },
+        )
+        XRepo.writeJson(StoreDescriptorRegistry.APP_STATE_ID, appStateJson)
+    }
+
+    override suspend fun writeSkills(
+        statusJson: String,
+        skills: List<SkillSnapshot>,
+        deleteIds: List<String>,
+    ) {
+        val root = File(context.filesDir, SkillApi.SKILLS_DIR_NAME)
+        writeSkillTree(root, statusJson, skills, deleteIds)
+    }
+
+    override suspend fun writeHooks(
+        suites: List<HookSuiteSnapshot>,
+        deleteIds: List<String>,
+    ) {
+        val root = File(context.filesDir, "$DYNAMIC_HOOKS_DIR/${HookStore.HOOKS_DIR_NAME}")
+        writeHookTree(root, suites, deleteIds)
+    }
+}
+
+// WHY: reload in-memory settings and theme state after writing preference files.
+internal suspend fun syncPreferenceRuntime() {
+    XRepo.hydrateSettings()
+    ThemeController.load()
+}
+
+private fun ConversationBackup.toEntity(): ConversationEntity {
+    return ConversationEntity(
+        id = id,
+        title = title,
+        titleEdited = titleEdited,
+        createdAt = createdAt,
+        updatedAt = updatedAt,
+        lastMessagePreview = lastMessagePreview,
+        turnCount = turnCount,
+        leafId = leafId,
+        configId = configId,
+        hasUnread = hasUnread,
+        rootId = rootId.ifBlank { id },
+        parentId = parentId,
+        forkTurn = forkTurn,
+    )
+}
+
+private fun EntryBackup.toEntity(): ConversationEntryEntity {
+    return ConversationEntryEntity(
+        conversationId = conversationId,
+        id = id,
+        parentId = parentId,
+        timestamp = timestamp,
+        messageJson = messageJson,
+    )
+}
+
+private fun deleteSkillDir(root: File, id: String) = deleteDir(root, id, ::safeSkillId)
+
+private fun staysInside(root: File, file: File): Boolean {
+    val canonical = tryOrNull { file.canonicalFile } ?: return false
+    return canonical.path == root.path || canonical.path.startsWith(root.path + File.separator)
+}
+
+private fun deleteHookDir(root: File, name: String) = deleteDir(root, name, HookStore::isValidSuiteName)
+
+private fun deleteDir(root: File, name: String, isValid: (String) -> Boolean) {
+    if (!isValid(name)) return
+    val dir = File(root, name)
+    if (Files.isSymbolicLink(dir.toPath())) {
+        dir.delete()
+        return
+    }
+    val canonical = tryOrNull { dir.canonicalFile } ?: return
+    if (!staysInside(root, canonical) || canonical.path == root.path) return
+    if (canonical.isDirectory) canonical.deleteRecursively()
+}
+
+private const val DYNAMIC_HOOKS_DIR = "dynamic_hooks"
+private const val IMAGE_CACHE_DIR = "image_cache"

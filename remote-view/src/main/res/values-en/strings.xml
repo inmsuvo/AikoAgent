@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tool_permission_dialog_title">AI requests to run an operation</string>
+    <string name="tool_permission_request_intro">Aiko tool "%1$s" wants to run the following command:</string>
+    <string name="tool_permission_matched_rule">Matched rule "%1$s": %2$s</string>
+    <string name="tool_permission_allow">Allow once</string>
+    <string name="tool_permission_deny">Deny</string>
+    <string name="floating_ball_approval_pending">Action pending approval (%1$s)</string>
+    <string name="floating_ball_approval_reason_unknown">Pending</string>
+    <string name="floating_ball_approval_view_details">Click to view details</string>
+    <string name="floating_ball_tool_running">Running %1$s</string>
+    <string name="screen_control_consent_title">Screen control permission request</string>
+    <string name="screen_control_consent_body">Aiko needs accessibility and overlay permissions to control the screen.</string>
+    <string name="screen_control_consent_agree">Agree</string>
+    <string name="app_patch_consent_title">High-risk consent: dynamic hooks</string>
+    <string name="app_patch_consent_body">The agent will write code and inject dynamic hooks into any app, including system apps and Aiko itself. A bad hook may leave your phone unable to boot, stuck in a reboot loop, or cause data loss. Use at your own risk. We are not responsible for a bricked device. Back up important data first.</string>
+    <string name="app_patch_consent_agree">Agree</string>
+</resources>

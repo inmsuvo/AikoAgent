@@ -1,0 +1,61 @@
+package com.suvo.aiko.app.ui.content
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.res.stringResource
+import com.suvo.aiko.uikit.infra.nav.pageViewModel
+import com.suvo.aiko.app.R
+import com.suvo.aiko.app.ui.model.PromptEditEffect
+import com.suvo.aiko.app.ui.model.PromptEditIntent
+import com.suvo.aiko.app.ui.model.PromptEditViewModel
+import com.suvo.aiko.app.ui.model.hasUnsavedChanges
+import com.suvo.aiko.app.ui.model.unsavedFieldLabelRes
+import com.suvo.aiko.app.ui.settings.form.EditableSettingsDetailChrome
+
+@Composable
+fun PromptEditContent(
+    onBack: () -> Unit,
+) {
+    val viewModel = pageViewModel<PromptEditViewModel>()
+    val uiState by viewModel.uiStateFlow.collectAsState()
+
+    EditableSettingsDetailChrome(
+        isCreating = false,
+        hasUnsavedChanges = { uiState.hasUnsavedChanges },
+        unsavedFieldLabelRes = { uiState.unsavedFieldLabelRes() },
+        onDiscardChanges = onBack,
+    ) {
+        FullScreenContentEditor(
+            description = stringResource(R.string.prompt_editor_description),
+            value = uiState.content,
+            enabled = !uiState.isLoading && !uiState.loadError && !uiState.isSaving,
+            onValueChange = { value ->
+                viewModel.sendIntent(PromptEditIntent.ContentChanged(value))
+            },
+            actionText = stringResource(R.string.skill_save_action),
+            onActionClick = {
+                viewModel.sendIntent(PromptEditIntent.Save)
+            },
+            actionLoading = uiState.isSaving,
+            inlineErrorText = if (uiState.loadError) {
+                stringResource(R.string.prompt_error_load_failed)
+            } else {
+                null
+            },
+        )
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.sendIntent(PromptEditIntent.Load)
+    }
+
+    LaunchedEffect(viewModel) {
+        viewModel.uiEffect.collect { effect ->
+            when (effect) {
+                PromptEditEffect.Exit -> onBack()
+            }
+        }
+    }
+}

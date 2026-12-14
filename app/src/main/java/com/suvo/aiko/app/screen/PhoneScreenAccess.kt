@@ -1,0 +1,90 @@
+package com.suvo.aiko.app.screen
+
+import com.suvo.aiko.xsettings.XSettings
+import com.suvo.aiko.accessibility.driver.SystemAccessibilityDriver
+import com.suvo.aiko.api.AgentControl
+import com.suvo.aiko.api.model.ApprovalDecision
+import com.suvo.aiko.api.model.ApprovalRequest
+import com.suvo.aiko.business.permission.Permission
+import com.suvo.aiko.business.permission.PermissionManager
+import com.suvo.aiko.business.permission.PermissionState
+import com.suvo.aiko.service.findService
+import com.suvo.aiko.service.requireService
+import kotlinx.coroutines.delay
+
+open class PhoneScreenAccess {
+    private val permissions: PermissionManager get() = requireService()
+    private val settings: XSettings? get() = findService()
+
+    protected open fun connected(): Boolean = SystemAccessibilityDriver.isConnected
+
+    protected open suspend fun waitUntilConnected(): Boolean =
+        waitForDriverConnected { connected() }
+
+    private suspend fun askConsent(): ApprovalDecision =
+        findService<AgentControl>()?.decideApproval(ApprovalRequest.ScreenControlConsent)
+            ?: ApprovalDecision.Deny
+
+    enum class Need { Control, Capture, OpenApp, VirtualDisplay }
+
+    open suspend fun prepare(need: Need): PhoneScreenDenial? {
+        ensureConsent()?.let { return it }
+        if (need == Need.OpenApp) return null
+        if (connected()) return null
+
+        if (need == Need.Control || need == Need.VirtualDisplay) {
+            ensureOne(Permission.ACCESSIBILITY)
+            ensureOne(Permission.OVERLAY)
+        } else {
+            ensureOne(Permission.ACCESSIBILITY)
+        }
+        if (waitUntilConnected()) return null
+        if (permissions.status(Permission.ACCESSIBILITY) != PermissionState.GRANTED) {
+            return PhoneScreenDenial(
+                code = "ACCESSIBILITY_UNAVAILABLE",
+                message = "The Aiko accessibility service is not available. " +
+                    "Enable Aiko in Settings > Accessibility, then retry.",
+            )
+        }
+        return PhoneScreenDenial(
+            code = "SERVICE_NOT_CONNECTED",
+            message = "Accessibility is granted, but the service did not connect. Retry in a moment.",
+        )
+    }
+
+    private suspend fun ensureConsent(): PhoneScreenDenial? {
+        if (settings?.phoneUseConsentGranted?.value == true) return null
+        if (askConsent() != ApprovalDecision.Allow) {
+            return PhoneScreenDenial(
+                code = "CONSENT_DENIED",
+                message = "User declined screen-control consent (accessibility + overlay). " +
+                    "Tell the user these permissions are required for screen control; " +
+                    "they can retry or grant them manually in Settings.",
+            )
+        }
+        settings?.setPhoneUseConsentGranted(true)
+        return null
+    }
+
+    private suspend fun ensureOne(permission: Permission) {
+        val manager = permissions
+        if (manager.status(permission) == PermissionState.GRANTED) return
+        manager.request(permission)
+    }
+}
+
+data class PhoneScreenDenial(
+    val code: String,
+    val message: String,
+)
+
+// WHY: accessibility service binding after grant is asynchronous; poll up to 10x at 300ms intervals.
+internal suspend fun waitForDriverConnected(connected: () -> Boolean): Boolean {
+    if (connected()) return true
+    delay(300)
+    repeat(9) {
+        if (connected()) return true
+        delay(300)
+    }
+    return connected()
+}

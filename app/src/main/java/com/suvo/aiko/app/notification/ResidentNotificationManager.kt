@@ -1,0 +1,104 @@
+package com.suvo.aiko.app.notification
+
+import android.content.Context
+import android.content.Intent
+import androidx.core.content.ContextCompat
+import com.suvo.aiko.logging.Logger
+import com.suvo.aiko.api.AgentControl
+import com.suvo.aiko.api.Approver
+import com.suvo.aiko.api.model.ApprovalDecision
+import com.suvo.aiko.api.model.ApprovalRequest
+import com.suvo.aiko.runtime.service.AgentRuntimeService
+import com.suvo.aiko.service.findService
+import kotlinx.coroutines.CancellableContinuation
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+
+object ResidentNotificationManager {
+
+    private const val TAG = "suvo_aiko_ResidentNotificationManager"
+
+    private var activeApprovalCont: CancellableContinuation<ApprovalDecision>? = null
+    var activeApprovalRequest: ApprovalRequest? = null
+        private set
+
+    private var approverRegistered = false
+
+    internal val residentApprover = object : Approver {
+        override suspend fun decide(request: ApprovalRequest): ApprovalDecision {
+            return suspendCancellableCoroutine { cont ->
+                activeApprovalCont = cont
+                activeApprovalRequest = request
+                AgentRuntimeService.notifyUpdate()
+                cont.invokeOnCancellation {
+                    if (activeApprovalCont === cont) {
+                        activeApprovalCont = null
+                    }
+                    if (activeApprovalRequest == request) {
+                        activeApprovalRequest = null
+                    }
+                    AgentRuntimeService.notifyUpdate()
+                }
+            }
+        }
+    }
+
+    fun resolveApproval(decision: ApprovalDecision) {
+        val cont = activeApprovalCont
+        activeApprovalCont = null
+        activeApprovalRequest = null
+        cont?.resume(decision)
+        AgentRuntimeService.notifyUpdate()
+    }
+
+    fun start(context: Context) {
+        Logger.i(TAG, "Starting resident notification")
+        if (!approverRegistered) {
+            val agentControl = findService<AgentControl>()
+            agentControl?.addApprover(residentApprover)
+            approverRegistered = true
+        }
+
+        val intent = Intent(context, AgentRuntimeService::class.java).apply {
+            action = AgentRuntimeService.ACTION_START_RESIDENT
+        }
+        try {
+            ContextCompat.startForegroundService(context, intent)
+        } catch (e: Throwable) {
+            Logger.e(TAG, "Failed to startForegroundService for AgentRuntimeService", e)
+        }
+    }
+
+    fun stop(context: Context) {
+        Logger.i(TAG, "Stopping resident notification")
+        if (approverRegistered) {
+            val agentControl = findService<AgentControl>()
+            agentControl?.removeApprover(residentApprover)
+            approverRegistered = false
+        }
+        val cont = activeApprovalCont
+        activeApprovalCont = null
+        activeApprovalRequest = null
+        cont?.cancel()
+
+        val intent = Intent(context, AgentRuntimeService::class.java).apply {
+            action = AgentRuntimeService.ACTION_STOP_RESIDENT
+        }
+        try {
+            context.startService(intent)
+        } catch (e: Throwable) {
+            Logger.e(TAG, "Failed to send stop action to AgentRuntimeService", e)
+        }
+    }
+
+    internal fun resetForTest() {
+        val agentControl = findService<AgentControl>()
+        if (approverRegistered) {
+            agentControl?.removeApprover(residentApprover)
+            approverRegistered = false
+        }
+        activeApprovalCont?.cancel()
+        activeApprovalCont = null
+        activeApprovalRequest = null
+    }
+}
