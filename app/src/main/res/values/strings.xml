@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Aiko</string>
+    <string name="a11y_service_label">Aiko Phone-Use Driver</string>
+    <string name="a11y_service_desc">Reads UI trees on virtual or main displays and records Teach-by-Demo workflows for Aiko.</string>
+</resources>

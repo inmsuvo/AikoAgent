@@ -1,0 +1,3 @@
+-keep class com.suvo.aiko.nativebridge.** { *; }
+-keep class com.suvo.aiko.phoneuse.IAikoVirtualDisplayService** { *; }
+-keep class com.suvo.aiko.phoneuse.AikoVirtualDisplayService { *; }
