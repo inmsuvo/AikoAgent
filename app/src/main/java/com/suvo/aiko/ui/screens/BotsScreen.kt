@@ -339,6 +339,27 @@ fun GroupChatScreen(
                 InlineApprovalCard(req, onAllow = { vm.resolveApproval(true) }, onDeny = { vm.resolveApproval(false) })
             }
         }
+        state.pendingQuestion?.let { uq ->
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 6.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(c.surface)
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("${uq.botName} asks:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = c.accent)
+                Text(uq.question, style = MaterialTheme.typography.bodyMedium, color = c.textPrimary)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    uq.options.take(3).forEach { opt ->
+                        AikoPill(bg = c.surfacePill, onClick = { vm.resolveUserQuestion(opt) }) {
+                            Text(opt, style = MaterialTheme.typography.labelSmall, color = c.textPrimary, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                        }
+                    }
+                }
+            }
+        }
 
         if (members.isNotEmpty()) {
             LazyRow(

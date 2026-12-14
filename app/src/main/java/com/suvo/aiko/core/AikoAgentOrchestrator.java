@@ -17,6 +17,9 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Matcher;
@@ -27,6 +30,7 @@ public final class AikoAgentOrchestrator {
         void onStreamDelta(String accumulatedText);
         void onToolStatus(String toolLabel);
         CompletableFuture<Boolean> requestApproval(ApprovalRequest request);
+        default CompletableFuture<String> requestUserQuestion(UserQuestionRequest request) { return null; }
     }
 
     private static final Pattern TOOL_BLOCK = Pattern.compile("```tool\\s*(\\{[\\s\\S]*?\\})\\s*```");
@@ -40,10 +44,17 @@ public final class AikoAgentOrchestrator {
         "rm -rf /", "mkfs", "dd if=", ":(){", "reboot", "su -c"
     };
     private static final Set<String> MUTATING_TOOLS = new HashSet<>(Arrays.asList(
-        "launch_app", "tap_xy", "find_and_click", "long_press_xy",
+        "launch_app", "tap_xy", "find_and_click", "find_and_type", "scroll_ui", "long_press_xy",
         "swipe_xy", "type_text", "press_key", "run_shell",
         "write_file", "edit_file", "delete_file"
     ));
+    private static final Set<String> FILE_MUTATING_TOOLS = new HashSet<>(Arrays.asList(
+        "write_file", "edit_file", "delete_file"
+    ));
+    private static final Pattern AT_FILE_REF = Pattern.compile("@([A-Za-z0-9_.-]+\.[A-Za-z0-9]+)");
+    private static final Pattern AT_URL_REF = Pattern.compile("@(https?://[^\s]+)");
+    private final ExecutorService parallelPool = Executors.newFixedThreadPool(3);
+    private final ExecutorService distillPool = Executors.newSingleThreadExecutor();
 
     private final LlmClient llm = new LlmClient();
     private final McpClient mcp = new McpClient();
@@ -53,7 +64,7 @@ public final class AikoAgentOrchestrator {
         .followRedirects(true)
         .build();
 
-    public String buildSystemPrompt(BotProfile bot, String userPrompt) {
+    public String buildSystemPrompt(Context appContext, BotProfile bot, String userPrompt) {
         AikoStorage store = AikoStorage.get();
         StringBuilder sb = new StringBuilder();
         sb.append(bot.systemPrompt);
@@ -61,6 +72,8 @@ public final class AikoAgentOrchestrator {
         AgentMode mode = store.getAgentMode();
         if (mode == AgentMode.PLAN) {
             sb.append("\n[Agent Mode: PLAN (Read-Only)]: Inspect files, UI, memory, and web freely, then output a clear numbered execution plan. Mutating tools are blocked until the user switches to ACT or AUTO.");
+        } else if (mode == AgentMode.ACCEPT_EDITS) {
+            sb.append("\n[Agent Mode: ACCEPT_EDITS]: Workspace file edits auto-approve; phone/shell actions still require user approval.");
         } else if (mode == AgentMode.AUTO) {
             sb.append("\n[Agent Mode: AUTO]: Execute multi-step plans autonomously. Always update todo_write on multi-step tasks and save reusable workflows with save_skill.");
         } else {
@@ -71,12 +84,26 @@ public final class AikoAgentOrchestrator {
         if (safety.devCodeMode) {
             sb.append("\n[Dev/Code Mode Active]: Prefer surgical edit_file diffs, grep_files/glob_files inspection, exact file paths, and concise technical answers.");
         }
+        if (store.isDeepThinkEnabled()) {
+            sb.append("\n[Extended Thinking ON]: Reason carefully inside <think>...</think> tags before giving your crisp final answer.");
+        }
+        if (store.isDeepSearchEnabled()) {
+            sb.append("\n[DeepSearch ON]: Use web_search and web_fetch across multiple sources to verify facts before answering, and include source URLs.");
+        }
+        AikoProject activeProj = store.getActiveProject();
+        if (activeProj != null) {
+            sb.append("\n\n[Active Project: ").append(activeProj.name).append("]\n");
+            if (!activeProj.instructions.isEmpty()) sb.append("Instructions: ").append(activeProj.instructions).append('\n');
+            if (!activeProj.knowledgeNotes.isEmpty()) sb.append("Project Knowledge: ").append(activeProj.knowledgeNotes).append('\n');
+        }
 
         sb.append("\n\nAvailable Android OS, Harness, Code, Web, Delegation, Cron, Skill, Memory & MCP Tools (emit ONLY when needed, one JSON block per turn):\n")
           .append("```tool\n{\"tool\":\"read_ui_tree\"}\n```\n")
           .append("```tool\n{\"tool\":\"capture_screen\"}\n```\n")
           .append("```tool\n{\"tool\":\"launch_app\",\"package\":\"com.example.app\"}\n```\n")
           .append("```tool\n{\"tool\":\"find_and_click\",\"query\":\"Send\"}\n```\n")
+          .append("```tool\n{\"tool\":\"find_and_type\",\"query\":\"Message\",\"text\":\"Namaste\"}\n```\n")
+          .append("```tool\n{\"tool\":\"scroll_ui\",\"direction\":\"forward\"}\n```\n")
           .append("```tool\n{\"tool\":\"tap_xy\",\"x\":360,\"y\":640}\n```\n")
           .append("```tool\n{\"tool\":\"long_press_xy\",\"x\":360,\"y\":640}\n```\n")
           .append("```tool\n{\"tool\":\"wait_for_settle\",\"ms\":1500}\n```\n")
@@ -96,6 +123,8 @@ public final class AikoAgentOrchestrator {
           .append("```tool\n{\"tool\":\"web_search\",\"query\":\"latest android compose release\"}\n```\n")
           .append("```tool\n{\"tool\":\"web_fetch\",\"url\":\"https://example.com\"}\n```\n")
           .append("```tool\n{\"tool\":\"delegate_bot\",\"handle\":\"@coder\",\"task\":\"Review this logic\"}\n```\n")
+          .append("```tool\n{\"tool\":\"delegate_parallel\",\"tasks\":[{\"handle\":\"@researcher\",\"task\":\"Research A\"},{\"handle\":\"@coder\",\"task\":\"Draft B\"}]}\n```\n")
+          .append("```tool\n{\"tool\":\"ask_user\",\"question\":\"Which option do you prefer?\",\"options\":[\"Option A\",\"Option B\"]}\n```\n")
           .append("```tool\n{\"tool\":\"schedule_routine\",\"title\":\"Daily Digest\",\"prompt\":\"Summarize workspace updates\",\"interval_minutes\":1440}\n```\n")
           .append("```tool\n{\"tool\":\"save_skill\",\"name\":\"skill_name\",\"trigger\":\"when user asks X\",\"procedure\":\"step 1...\"}\n```\n")
           .append("```tool\n{\"tool\":\"list_skills\"}\n```\n")
@@ -110,6 +139,13 @@ public final class AikoAgentOrchestrator {
             sb.append("\n\nConfigured MCP Servers:\n");
             for (McpServerConfig mc : mcps) {
                 sb.append("- ").append(mc.name).append(" -> ").append(mc.endpointUrl).append('\n');
+            }
+        }
+
+        if (appContext != null) {
+            String ctxBundle = AikoSecurityGuard.buildSafeContextBundle(appContext);
+            if (!ctxBundle.isEmpty()) {
+                sb.append("\n\nWorkspace Identity & Context Files:").append(ctxBundle);
             }
         }
 
@@ -219,7 +255,19 @@ public final class AikoAgentOrchestrator {
         TurnCallbacks callbacks,
         AtomicBoolean cancelled
     ) {
-        return executeTurnInternal(appContext, bot, history, userPrompt, callbacks, cancelled, 0);
+        return executeTurn(appContext, bot, history, userPrompt, null, callbacks, cancelled);
+    }
+
+    public ChatMessage executeTurn(
+        Context appContext,
+        BotProfile bot,
+        List<ChatMessage> history,
+        String userPrompt,
+        String attachedImageB64,
+        TurnCallbacks callbacks,
+        AtomicBoolean cancelled
+    ) {
+        return executeTurnInternal(appContext, bot, history, userPrompt, attachedImageB64, callbacks, cancelled, 0);
     }
 
     private ChatMessage executeTurnInternal(
@@ -227,6 +275,7 @@ public final class AikoAgentOrchestrator {
         BotProfile bot,
         List<ChatMessage> history,
         String userPrompt,
+        String initialImageB64,
         TurnCallbacks callbacks,
         AtomicBoolean cancelled,
         int depth
@@ -236,12 +285,12 @@ public final class AikoAgentOrchestrator {
 
         // Auto-compact long histories via C++17 token budget cutoff
         List<ChatMessage> workingHistory = compactMessages(bot, history, 3200);
-        String currentPrompt = userPrompt;
-        String pendingVisionJpeg = null;
+        String currentPrompt = expandContextReferences(appContext, bot.name, userPrompt);
+        String pendingVisionJpeg = initialImageB64;
         String finalReply = "";
 
         try {
-            String sys = buildSystemPrompt(bot, userPrompt);
+            String sys = buildSystemPrompt(appContext, bot, currentPrompt);
 
             // Up to 10 autonomous ReAct + Vision + Harness + Code + Delegation + Skill + MCP steps
             for (int step = 0; step < 10; step++) {
@@ -250,48 +299,64 @@ public final class AikoAgentOrchestrator {
                 String imageForStep = pendingVisionJpeg;
                 pendingVisionJpeg = null;
 
-                String response = llm.streamComplete(
-                    cfg, sys, workingHistory, currentPrompt, imageForStep,
-                    (chunk, acc) -> {
-                        if (callbacks != null && depth == 0) callbacks.onStreamDelta(acc);
-                    },
-                    cancelled
+                LlmClient.LlmTurnResult turn = completeWithFailover(
+                    store, cfg, sys, workingHistory, currentPrompt, imageForStep, callbacks, cancelled, depth
                 );
-                finalReply = response;
+                String response = turn.text;
+                if (!response.isEmpty()) finalReply = response;
 
-                Matcher m = TOOL_BLOCK.matcher(response);
-                if (!m.find()) {
+                List<LlmClient.NativeToolCall> callsToRun = new ArrayList<>(turn.toolCalls);
+                if (callsToRun.isEmpty()) {
+                    Matcher m = TOOL_BLOCK.matcher(response);
+                    if (m.find()) {
+                        JSONObject toolJson = new JSONObject(m.group(1));
+                        String tName = toolJson.optString("tool", "");
+                        if (!tName.isEmpty()) {
+                            callsToRun.add(new LlmClient.NativeToolCall("regex_" + step, tName, toolJson));
+                        }
+                    }
+                }
+
+                if (callsToRun.isEmpty()) {
                     break;
                 }
 
-                JSONObject toolJson = new JSONObject(m.group(1));
-                String toolName = toolJson.optString("tool", "");
-                if (callbacks != null && depth == 0) callbacks.onToolStatus("Running: " + toolName);
-
-                String observation;
-                if ("capture_screen".equals(toolName)) {
-                    String b64 = VirtualDisplayController.get().captureScreenBase64Jpeg(appContext);
-                    if (b64 != null && !b64.isEmpty()) {
-                        pendingVisionJpeg = b64;
-                        observation = "Captured Virtual Display screenshot (540px JPEG attached to this turn for visual inspection).";
+                StringBuilder obsBundle = new StringBuilder();
+                StringBuilder callSummary = new StringBuilder();
+                for (LlmClient.NativeToolCall call : callsToRun) {
+                    String toolName = call.name;
+                    if (callbacks != null && depth == 0) callbacks.onToolStatus("Running: " + toolName);
+                    String observation;
+                    if ("capture_screen".equals(toolName)) {
+                        String b64 = VirtualDisplayController.get().captureScreenBase64Jpeg(appContext);
+                        if (b64 != null && !b64.isEmpty()) {
+                            pendingVisionJpeg = b64;
+                            observation = "Captured Virtual Display screenshot (540px JPEG attached to this turn for visual inspection).";
+                        } else {
+                            observation = "Screenshot capture unavailable (ensure Virtual Display or Shizuku is active).";
+                        }
                     } else {
-                        observation = "Screenshot capture unavailable (ensure Virtual Display or Shizuku is active).";
+                        observation = executeToolWithGuardrails(appContext, bot, toolName, call.arguments, callbacks, cancelled, depth);
                     }
-                } else {
-                    observation = executeToolWithGuardrails(appContext, bot, toolName, toolJson, callbacks, cancelled, depth);
+                    obsBundle.append("[Tool Observation: ").append(toolName).append("]\n").append(observation).append("\n\n");
+                    callSummary.append("Called ").append(toolName).append("(").append(call.arguments.toString()).append(")\n");
                 }
                 if (callbacks != null && depth == 0) callbacks.onToolStatus("");
 
                 workingHistory.add(new ChatMessage(
                     "tmp_u_" + step, "user", "You", "@you", true, currentPrompt, 0xFF4F8CFFL, false, System.currentTimeMillis()
                 ));
+                String assistantStepMsg = response.isEmpty() ? callSummary.toString().trim() : response;
                 workingHistory.add(new ChatMessage(
-                    "tmp_a_" + step, bot.id, bot.name, bot.handle, false, response, bot.accentHex, false, System.currentTimeMillis()
+                    "tmp_a_" + step, bot.id, bot.name, bot.handle, false, assistantStepMsg, bot.accentHex, false, System.currentTimeMillis()
                 ));
-                currentPrompt = "[Tool Observation: " + toolName + "]\n" + observation
-                    + "\nContinue if another step is needed, or provide the final response.";
+                currentPrompt = obsBundle.toString().trim()
+                    + "\nContinue if another step is needed, or provide the final concise response.";
             }
 
+            if (depth == 0) {
+                autoDistillCompanionMemoryAsync(store, cfg, userPrompt, finalReply);
+            }
             return new ChatMessage(
                 "msg_" + UUID.randomUUID().toString().substring(0, 8),
                 bot.id, bot.name, bot.handle, false,
@@ -381,9 +446,11 @@ public final class AikoAgentOrchestrator {
             }
         }
 
-        // 5. Approval Gate (ACT mode prompts when confirmPhoneActions is ON; AUTO mode auto-approves non-blocked actions)
+        // 5. Approval Gate: ACT asks on all mutating; ACCEPT_EDITS auto-approves workspace files; AUTO auto-approves non-blocked
+        AgentMode curMode = store.getAgentMode();
+        boolean autoApprovedFile = (curMode == AgentMode.ACCEPT_EDITS && FILE_MUTATING_TOOLS.contains(toolName));
         boolean needsApproval = isMutating && safety.confirmPhoneActions
-            && store.getAgentMode() != AgentMode.AUTO && callbacks != null;
+            && curMode != AgentMode.AUTO && !autoApprovedFile && callbacks != null;
 
         if (needsApproval) {
             ApprovalRequest req = new ApprovalRequest(
@@ -412,6 +479,12 @@ public final class AikoAgentOrchestrator {
             case "find_and_click":
                 result = AikoAccessibilityService.findAndClick(args.optString("query", ""));
                 break;
+            case "find_and_type":
+                result = AikoAccessibilityService.findAndSetText(args.optString("query", ""), args.optString("text", ""));
+                break;
+            case "scroll_ui":
+                result = AikoAccessibilityService.scrollUi(args.optString("direction", "forward"));
+                break;
             case "long_press_xy":
                 result = vd.dispatchLongPress(args.optInt("x", 360), args.optInt("y", 640), args.optInt("ms", 750));
                 break;
@@ -429,7 +502,7 @@ public final class AikoAgentOrchestrator {
                 );
                 break;
             case "type_text":
-                result = vd.dispatchText(args.optString("text", ""));
+                result = vd.dispatchText(ctx, args.optString("text", ""));
                 break;
             case "press_key":
                 result = vd.dispatchKeyEvent(args.optInt("keycode", 4));
@@ -478,6 +551,35 @@ public final class AikoAgentOrchestrator {
             case "delegate_bot":
                 result = delegateToSubBot(ctx, bot, args.optString("handle", ""), args.optString("task", ""), callbacks, cancelled, depth);
                 break;
+            case "delegate_parallel":
+                result = delegateParallel(ctx, bot, args.optJSONArray("tasks"), callbacks, cancelled, depth);
+                break;
+            case "ask_user": {
+                if (callbacks == null) {
+                    result = "Interactive ask_user unavailable in background mode; proceed with best judgment.";
+                } else {
+                    String q = args.optString("question", "").trim();
+                    JSONArray optsArr = args.optJSONArray("options");
+                    List<String> opts = new ArrayList<>();
+                    if (optsArr != null) {
+                        for (int i = 0; i < optsArr.length(); i++) {
+                            String v = optsArr.optString(i, "").trim();
+                            if (!v.isEmpty()) opts.add(v);
+                        }
+                    }
+                    if (opts.isEmpty()) { opts.add("Proceed"); opts.add("Cancel"); }
+                    UserQuestionRequest uq = new UserQuestionRequest(
+                        "ask_" + UUID.randomUUID().toString().substring(0, 8), bot.name, q, opts
+                    );
+                    try {
+                        CompletableFuture<String> fut = callbacks.requestUserQuestion(uq);
+                        result = (fut == null) ? "User question skipped." : ("User selected: " + fut.get());
+                    } catch (Throwable t) {
+                        result = "User question interrupted: " + t.getMessage();
+                    }
+                }
+                break;
+            }
             case "schedule_routine": {
                 String rTitle = args.optString("title", "Scheduled Task").trim();
                 String rPrompt = args.optString("prompt", "").trim();
@@ -489,7 +591,7 @@ public final class AikoAgentOrchestrator {
                         "rtn_" + UUID.randomUUID().toString().substring(0, 8),
                         rTitle, rPrompt, interval, true, 0L
                     ));
-                    RoutineScheduler.sync(ctx);
+                    RoutineScheduler.start(ctx);
                     store.recordAudit(bot.name, "SCHEDULE_ROUTINE", rTitle + " (" + interval + "m)", "EXECUTED");
                     result = "Scheduled autonomous routine \"" + rTitle + "\" every " + interval + " min via WorkManager.";
                 }
@@ -499,7 +601,11 @@ public final class AikoAgentOrchestrator {
                 String sName = args.optString("name", "").trim();
                 String sTrig = args.optString("trigger", "").trim();
                 String sProc = args.optString("procedure", "").trim();
-                if (sName.isEmpty() || sProc.isEmpty()) {
+                String skThreat = AikoSecurityGuard.scanForPromptInjection(sName + " " + sTrig + " " + sProc);
+                if (skThreat != null) {
+                    store.recordAudit(bot.name, "BLOCK_SKILL_INJECTION", sName, "BLOCKED");
+                    result = "BLOCKED by Security Guard: " + skThreat;
+                } else if (sName.isEmpty() || sProc.isEmpty()) {
                     result = "Skill name and procedure are required.";
                 } else {
                     store.upsertAgentSkill(new AgentSkill(
@@ -526,6 +632,14 @@ public final class AikoAgentOrchestrator {
                 break;
             }
             case "save_memory": {
+                String mTitle = args.optString("title", "Saved Fact");
+                String mContent = args.optString("content", "");
+                String memThreat = AikoSecurityGuard.scanForPromptInjection(mTitle + " " + mContent);
+                if (memThreat != null) {
+                    store.recordAudit(bot.name, "BLOCK_MEM_INJECTION", mTitle, "BLOCKED");
+                    result = "BLOCKED by Security Guard: " + memThreat;
+                    break;
+                }
                 store.addMemory(new MemoryEntry(
                     "mem_" + UUID.randomUUID().toString().substring(0, 8),
                     args.optString("category", "Agent"),
@@ -539,8 +653,18 @@ public final class AikoAgentOrchestrator {
             }
             case "search_memory": {
                 String q = args.optString("query", "").trim();
+                if (q.isEmpty()) {
+                    result = "(No matching memories)";
+                    break;
+                }
+                AikoDatabase db = AikoDatabase.get();
+                List<String> ftsHits = db != null ? db.searchMemories(q, 6) : Collections.emptyList();
+                if (!ftsHits.isEmpty()) {
+                    result = String.join("\n", ftsHits);
+                    break;
+                }
                 List<MemoryEntry> mems = store.getMemories();
-                if (mems.isEmpty() || q.isEmpty()) {
+                if (mems.isEmpty()) {
                     result = "(No matching memories)";
                 } else {
                     String[] docs = new String[mems.size()];
@@ -578,9 +702,9 @@ public final class AikoAgentOrchestrator {
                 break;
         }
 
-        // 6. POST_TOOL Harness Hooks
+        // 6. POST_TOOL Harness Hooks + Secret Redaction
         evaluateHooks("POST_TOOL", bot, toolName, args.toString());
-        return result;
+        return AikoSecurityGuard.redactSecrets(result);
     }
 
     private String updateTodoList(JSONArray items) {
@@ -602,6 +726,11 @@ public final class AikoAgentOrchestrator {
     private String searchPastSessions(String query) {
         String q = query == null ? "" : query.trim().toLowerCase();
         if (q.isEmpty()) return "Missing search query.";
+        AikoDatabase db = AikoDatabase.get();
+        if (db != null) {
+            List<String> ftsHits = db.searchMessages(q, 10);
+            if (!ftsHits.isEmpty()) return String.join("\n", ftsHits);
+        }
         AikoStorage store = AikoStorage.get();
         StringBuilder sb = new StringBuilder();
         int hits = 0;
@@ -647,7 +776,7 @@ public final class AikoAgentOrchestrator {
         }
         if (target == null) return "Sub-agent not found: " + handle;
         store.recordAudit(caller.name, "DELEGATE_BOT", target.handle + ": " + task, "EXECUTED");
-        ChatMessage res = executeTurnInternal(ctx, target, Collections.emptyList(), task, callbacks, cancelled, depth + 1);
+        ChatMessage res = executeTurnInternal(ctx, target, Collections.emptyList(), task, null, callbacks, cancelled, depth + 1);
         return "[" + target.name + " " + target.handle + "]:\n" + res.content;
     }
 
@@ -884,6 +1013,128 @@ public final class AikoAgentOrchestrator {
         } catch (Throwable t) {
             return "Restore failed: " + t.getMessage();
         }
+    }
+
+    private LlmClient.LlmTurnResult completeWithFailover(
+        AikoStorage store, LlmProviderConfig primary, String sys, List<ChatMessage> history,
+        String prompt, String imageB64, TurnCallbacks callbacks, AtomicBoolean cancelled, int depth
+    ) throws Exception {
+        List<LlmProviderConfig> candidates = new ArrayList<>();
+        if (primary != null) candidates.add(primary);
+        for (LlmProviderConfig alt : store.getLlmConfigs()) {
+            if (primary == null || !alt.id.equals(primary.id)) {
+                if (alt.apiKey != null && !alt.apiKey.isEmpty()) candidates.add(alt);
+            }
+        }
+        Exception lastErr = null;
+        for (int i = 0; i < candidates.size(); i++) {
+            LlmProviderConfig c = candidates.get(i);
+            try {
+                if (i > 0 && callbacks != null && depth == 0) {
+                    callbacks.onToolStatus("Failover -> " + c.name);
+                }
+                LlmClient.LlmTurnResult turn = llm.streamCompleteWithTools(
+                    c, sys, history, prompt, imageB64, true,
+                    (chunk, acc) -> {
+                        if (callbacks != null && depth == 0) callbacks.onStreamDelta(acc);
+                    },
+                    cancelled
+                );
+                long pToks = turn.promptTokens > 0L ? turn.promptTokens : Math.max(10L, (sys.length() + prompt.length()) / 4L);
+                long cToks = turn.completionTokens > 0L ? turn.completionTokens : Math.max(5L, turn.text.length() / 4L);
+                store.recordTokenUsage(pToks, cToks);
+                return turn;
+            } catch (Exception e) {
+                lastErr = e;
+                if (cancelled != null && cancelled.get()) throw e;
+            }
+        }
+        if (lastErr != null) throw lastErr;
+        throw new IllegalStateException("No LLM provider configured. Open Models to add an API key.");
+    }
+
+    private String expandContextReferences(Context ctx, String actor, String prompt) {
+        if (ctx == null || prompt == null || !prompt.contains("@")) return prompt;
+        StringBuilder extra = new StringBuilder();
+        Matcher fm = AT_FILE_REF.matcher(prompt);
+        int count = 0;
+        while (fm.find() && count < 3) {
+            String fname = sanitizeName(fm.group(1));
+            File f = new File(workspaceDir(ctx), fname);
+            if (f.exists() && f.isFile()) {
+                extra.append("\n\n[Attached @").append(fname).append("]:\n")
+                     .append(readWorkspaceFile(ctx, fname));
+                count++;
+            }
+        }
+        Matcher um = AT_URL_REF.matcher(prompt);
+        if (um.find()) {
+            String url = um.group(1);
+            extra.append("\n\n[Attached @").append(url).append("]:\n")
+                 .append(fetchWebPage(actor, url));
+        }
+        return extra.length() == 0 ? prompt : (prompt + extra);
+    }
+
+    private String delegateParallel(
+        Context ctx, BotProfile caller, JSONArray tasks,
+        TurnCallbacks callbacks, AtomicBoolean cancelled, int depth
+    ) {
+        if (depth >= 2) return "Delegation depth limit reached.";
+        if (tasks == null || tasks.length() == 0) return "Missing tasks array for delegate_parallel.";
+        int limit = Math.min(3, tasks.length());
+        List<Future<String>> futures = new ArrayList<>();
+        for (int i = 0; i < limit; i++) {
+            JSONObject t = tasks.optJSONObject(i);
+            if (t == null) continue;
+            final String h = t.optString("handle", "@aiko");
+            final String desc = t.optString("task", "");
+            futures.add(parallelPool.submit(() -> delegateToSubBot(ctx, caller, h, desc, callbacks, cancelled, depth)));
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < futures.size(); i++) {
+            try {
+                sb.append(futures.get(i).get(45, TimeUnit.SECONDS)).append("\n\n");
+            } catch (Throwable t) {
+                sb.append("[Sub-agent #").append(i + 1).append(" failed: ").append(t.getMessage()).append("]\n\n");
+            }
+        }
+        return sb.toString().trim();
+    }
+
+    private void autoDistillCompanionMemoryAsync(AikoStorage store, LlmProviderConfig cfg, String userPrompt, String assistantReply) {
+        if (userPrompt == null || userPrompt.trim().length() < 16) return;
+        if (AikoSecurityGuard.scanForPromptInjection(userPrompt) != null) return;
+        if (cfg == null || cfg.apiKey == null || cfg.apiKey.trim().isEmpty()) return;
+
+        final String uText = userPrompt.length() > 600 ? userPrompt.substring(0, 600) : userPrompt;
+        final String aText = assistantReply == null ? "" : (assistantReply.length() > 400 ? assistantReply.substring(0, 400) : assistantReply);
+        distillPool.execute(() -> {
+            try {
+                String extractorSys = "You are a strict personal memory distiller. Decide if the user's message reveals a durable personal fact, preference, ongoing project, or goal worth remembering long-term. "
+                    + "Reply ONLY with compact JSON: {"save":true,"category":"Preference|Project|Goal|Fact","title":"3-6 word title","content":"1 crisp sentence"} "
+                    + "or {"save":false} if ephemeral/small-talk.";
+                String raw = llm.complete(cfg, extractorSys, Collections.emptyList(), "User: " + uText + "\nAssistant: " + aText);
+                int s = raw.indexOf('{');
+                int e = raw.lastIndexOf('}');
+                if (s < 0 || e <= s) return;
+                JSONObject obj = new JSONObject(raw.substring(s, e + 1));
+                if (!obj.optBoolean("save", false)) return;
+                String cat = obj.optString("category", "Companion").trim();
+                String title = obj.optString("title", "").trim();
+                String content = obj.optString("content", "").trim();
+                if (title.isEmpty() || content.isEmpty()) return;
+                if (AikoSecurityGuard.scanForPromptInjection(title + " " + content) != null) return;
+                store.addMemory(new MemoryEntry(
+                    "mem_" + UUID.randomUUID().toString().substring(0, 8),
+                    cat, title, content, false, System.currentTimeMillis()
+                ));
+                store.addChronicleEntry(new ChronicleEntry(
+                    "chr_" + UUID.randomUUID().toString().substring(0, 8),
+                    cat, title + " — " + content, System.currentTimeMillis()
+                ));
+            } catch (Throwable ignored) {}
+        });
     }
 
     private LlmProviderConfig resolveConfig(BotProfile bot, AikoStorage store) {

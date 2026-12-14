@@ -11,6 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -28,7 +29,23 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import android.app.Activity
+import android.content.Intent
+import android.speech.RecognizerIntent
+import android.speech.tts.TextToSpeech
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.util.Base64
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.compose.ui.viewinterop.AndroidView
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.util.Locale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -61,6 +78,57 @@ fun ChatScreen(
 
     var input by remember { mutableStateOf("") }
     var showBotSheet by remember { mutableStateOf(false) }
+    var attachedImageB64 by remember { mutableStateOf<String?>(null) }
+    var attachedLabel by remember { mutableStateOf<String?>(null) }
+    var attachedTextPrefix by remember { mutableStateOf("") }
+    var previewArtifactHtml by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val activeProject = state.projects.firstOrNull { it.id == state.activeProjectId }
+    val chatCtx = LocalContext.current
+    val tts = remember(chatCtx) {
+        var engine: TextToSpeech? = null
+        engine = TextToSpeech(chatCtx) { status ->
+            if (status == TextToSpeech.SUCCESS) engine?.language = Locale.getDefault()
+        }
+        engine
+    }
+    DisposableEffect(tts) {
+        onDispose { tts.stop(); tts.shutdown() }
+    }
+    val attachLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        runCatching {
+            val cr = chatCtx.contentResolver
+            val mime = cr.getType(uri).orEmpty()
+            val name = uri.lastPathSegment?.substringAfterLast('/') ?: "attachment"
+            if (mime.startsWith("image/")) {
+                cr.openInputStream(uri)?.use { ins ->
+                    val bmp = BitmapFactory.decodeStream(ins)
+                    if (bmp != null) {
+                        val scale = minOf(1f, 720f / maxOf(bmp.width, bmp.height).coerceAtLeast(1))
+                        val scaled = if (scale < 1f) Bitmap.createScaledBitmap(bmp, (bmp.width * scale).toInt().coerceAtLeast(1), (bmp.height * scale).toInt().coerceAtLeast(1), true) else bmp
+                        val baos = ByteArrayOutputStream()
+                        scaled.compress(Bitmap.CompressFormat.JPEG, 78, baos)
+                        attachedImageB64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
+                        attachedLabel = "Image: $name"
+                    }
+                }
+            } else {
+                cr.openInputStream(uri)?.bufferedReader()?.use { br ->
+                    val content = br.readText().take(12000)
+                    attachedTextPrefix = "[Attached file: $name]\n$content\n\n"
+                    attachedLabel = "File: $name"
+                }
+            }
+        }.onFailure { Toast.makeText(chatCtx, "Could not read attachment", Toast.LENGTH_SHORT).show() }
+    }
+    val voiceLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        if (res.resultCode == Activity.RESULT_OK) {
+            val spoken = res.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+            if (!spoken.isNullOrBlank()) {
+                input = if (input.isBlank()) spoken else "$input $spoken"
+            }
+        }
+    }
     var dispatchedPrompt by remember(botId) { mutableStateOf<String?>(null) }
 
     LaunchedEffect(botId, initialPrompt) {
@@ -190,7 +258,7 @@ fun ChatScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(messages, key = { it.id }) { msg ->
-                    ChatMessageBubble(msg)
+                    ChatMessageBubble(msg, onSpeak = { text -> tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, msg.id) }, onPreviewArtifact = { lang, code -> previewArtifactHtml = lang to code })
                 }
                 if (state.activeToolLabel.isNotBlank()) {
                     item(key = "tool_pill") {
@@ -261,6 +329,28 @@ fun ChatScreen(
                         )
                     }
                 }
+                state.pendingQuestion?.let { uq ->
+                    item(key = "user_question") {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(c.surface)
+                                .padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text("${uq.botName} asks:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = c.accent)
+                            Text(uq.question, style = MaterialTheme.typography.bodyMedium, color = c.textPrimary)
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                uq.options.forEach { opt ->
+                                    AikoPill(bg = c.surfacePill, onClick = { vm.resolveUserQuestion(opt) }) {
+                                        Text(opt, style = MaterialTheme.typography.labelMedium, color = c.textPrimary, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -316,6 +406,20 @@ fun ChatScreen(
                     }
                 }
             }
+            if (attachedLabel != null || activeProject != null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (activeProject != null) {
+                        AikoPill(bg = c.accentContainer) {
+                            Text("Project: ${activeProject.name}", style = MaterialTheme.typography.labelSmall, color = c.accent, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+                        }
+                    }
+                    if (attachedLabel != null) {
+                        AikoPill(bg = c.surfacePill, onClick = { attachedImageB64 = null; attachedLabel = null; attachedTextPrefix = "" }) {
+                            Text("${attachedLabel} ×", style = MaterialTheme.typography.labelSmall, color = c.textPrimary, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+                        }
+                    }
+                }
+            }
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -341,8 +445,8 @@ fun ChatScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        AikoCircleIconBtn(Icons.Rounded.Add, "Virtual Display", onClick = onOpenVirtualDisplay, size = 34.dp)
+                    Row(modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        AikoCircleIconBtn(Icons.Rounded.AttachFile, "Attach Image or File", onClick = { attachLauncher.launch(arrayOf("image/*", "text/*", "application/json")) }, size = 34.dp)
                         AikoPill(onClick = { showBotSheet = true }) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
@@ -356,6 +460,7 @@ fun ChatScreen(
                         }
                         val modeLabel = when (state.agentMode) {
                             AgentMode.PLAN -> "Plan"
+                            AgentMode.ACCEPT_EDITS -> "Edits"
                             AgentMode.AUTO -> "Auto"
                             AgentMode.ACT -> "Act"
                         }
@@ -371,10 +476,36 @@ fun ChatScreen(
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                             )
                         }
+                        AikoPill(
+                            bg = if (state.deepThinkEnabled) c.accentContainer else c.surfacePill,
+                            onClick = { vm.toggleDeepThink() },
+                        ) {
+                            Text("Think", style = MaterialTheme.typography.labelSmall, color = if (state.deepThinkEnabled) c.accent else c.textSecondary, modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp))
+                        }
+                        AikoPill(
+                            bg = if (state.deepSearchEnabled) c.accentContainer else c.surfacePill,
+                            onClick = { vm.toggleDeepSearch() },
+                        ) {
+                            Text("Search", style = MaterialTheme.typography.labelSmall, color = if (state.deepSearchEnabled) c.accent else c.textSecondary, modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp))
+                        }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(Modifier.width(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        AikoCircleIconBtn(
+                            Icons.Rounded.Mic,
+                            "Voice Input",
+                            onClick = {
+                                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                    putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to Aiko…")
+                                }
+                                runCatching { voiceLauncher.launch(intent) }
+                                    .onFailure { Toast.makeText(chatCtx, "Voice recognizer unavailable", Toast.LENGTH_SHORT).show() }
+                            },
+                            size = 34.dp,
+                        )
                         AikoCircleIconBtn(Icons.Rounded.PhoneAndroid, "Phone Use", onClick = onOpenVirtualDisplay, size = 34.dp)
-                        val canSend = input.isNotBlank()
+                        val canSend = input.isNotBlank() || attachedImageB64 != null
                         AikoCircleIconBtn(
                             icon = if (state.isChatRunning) Icons.Rounded.Stop else Icons.Rounded.ArrowUpward,
                             contentDescription = if (state.isChatRunning) "Stop" else "Send",
@@ -393,9 +524,13 @@ fun ChatScreen(
                                 if (state.isChatRunning) {
                                     vm.stopChat()
                                 } else if (canSend) {
-                                    val prompt = input
+                                    val txt = (attachedTextPrefix + input.trim()).trim()
+                                    val img = attachedImageB64
                                     input = ""
-                                    vm.sendDm(activeId, prompt)
+                                    attachedImageB64 = null
+                                    attachedLabel = null
+                                    attachedTextPrefix = ""
+                                    vm.sendDm(activeId, txt.ifEmpty { "Analyze this image." }, img)
                                 }
                             },
                         )
@@ -404,6 +539,44 @@ fun ChatScreen(
             }
         }
         }
+    }
+
+    previewArtifactHtml?.let { (artLang, artCode) ->
+        AlertDialog(
+            onDismissRequest = { previewArtifactHtml = null },
+            title = { Text("Interactive Artifact · $artLang") },
+            text = {
+                val htmlDoc = remember(artLang, artCode) {
+                    when (artLang.lowercase()) {
+                        "svg" -> "<!doctype html><html><body style='margin:0;display:flex;justify-content:center;align-items:center;background:#fff;'>$artCode</body></html>"
+                        "mermaid" -> "<!doctype html><html><head><script src='https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js'></script></head><body><div class='mermaid'>$artCode</div><script>mermaid.initialize({startOnLoad:true});</script></body></html>"
+                        else -> artCode
+                    }
+                }
+                AndroidView(
+                    factory = { ctx ->
+                        WebView(ctx).apply {
+                            settings.javaScriptEnabled = true
+                            settings.domStorageEnabled = true
+                            webViewClient = WebViewClient()
+                            loadDataWithBaseURL("https://localhost/", htmlDoc, "text/html", "UTF-8", null)
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().height(380.dp).clip(RoundedCornerShape(12.dp)),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    runCatching {
+                        val dir = File(chatCtx.filesDir, "aiko_workspace").apply { mkdirs() }
+                        val ext = if (artLang.lowercase() == "svg") "svg" else "html"
+                        File(dir, "artifact_${System.currentTimeMillis() % 10000}.$ext").writeText(artCode)
+                        Toast.makeText(chatCtx, "Saved artifact to workspace", Toast.LENGTH_SHORT).show()
+                    }
+                }) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { previewArtifactHtml = null }) { Text("Close") } },
+        )
     }
 
     if (showBotSheet) {
@@ -480,11 +653,23 @@ private fun QuickChip(label: String, icon: ImageVector, highlighted: Boolean, on
 }
 
 @Composable
-fun ChatMessageBubble(msg: ChatMessage) {
+fun ChatMessageBubble(
+    msg: ChatMessage,
+    onSpeak: ((String) -> Unit)? = null,
+    onPreviewArtifact: ((String, String) -> Unit)? = null,
+) {
     val c = LocalAikoPalette.current
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
-    val parts = remember(msg.content) { msg.content.split("```") }
+    val thinkMatch = remember(msg.content) {
+        if (!msg.isUser) Regex("<think>([\\s\\S]*?)</think>").find(msg.content) else null
+    }
+    val thoughtText = thinkMatch?.groupValues?.getOrNull(1)?.trim().orEmpty()
+    val visibleBody = remember(msg.content, thinkMatch) {
+        if (thinkMatch != null) msg.content.replace(thinkMatch.value, "").trim() else msg.content
+    }
+    var showThought by remember(msg.id) { mutableStateOf(false) }
+    val parts = remember(visibleBody) { visibleBody.split("```") }
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -531,6 +716,27 @@ fun ChatMessageBubble(msg: ChatMessage) {
             modifier = bubbleMod,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            if (thoughtText.isNotEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(c.surface)
+                        .clickable { showThought = !showThought }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        if (showThought) "Hide Thought Process ▴" else "Show Thought Process ▾",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = c.accent,
+                    )
+                    if (showThought) {
+                        Text(thoughtText, style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+                    }
+                }
+            }
             parts.forEachIndexed { idx, segment ->
                 val clean = segment.trim()
                 if (clean.isEmpty()) return@forEachIndexed
@@ -546,17 +752,28 @@ fun ChatMessageBubble(msg: ChatMessage) {
                             .padding(10.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text(lang, style = MaterialTheme.typography.labelSmall, color = Color(0xFF94A3B8))
-                            Text(
-                                "Copy code",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Color(0xFF60A5FA),
-                                modifier = Modifier.clickable {
-                                    clipboard.setText(AnnotatedString(codeBody))
-                                    Toast.makeText(context, "Copied code", Toast.LENGTH_SHORT).show()
-                                },
-                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                if (onPreviewArtifact != null && lang.lowercase() in setOf("html", "svg", "mermaid")) {
+                                    Text(
+                                        "Preview",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color(0xFF34D399),
+                                        modifier = Modifier.clickable { onPreviewArtifact(lang, codeBody) },
+                                    )
+                                }
+                                Text(
+                                    "Copy code",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color(0xFF60A5FA),
+                                    modifier = Modifier.clickable {
+                                        clipboard.setText(AnnotatedString(codeBody))
+                                        Toast.makeText(context, "Copied code", Toast.LENGTH_SHORT).show()
+                                    },
+                                )
+                            }
                         }
                         Text(
                             text = codeBody,
@@ -573,6 +790,16 @@ fun ChatMessageBubble(msg: ChatMessage) {
                             msg.isError -> c.danger
                             else -> c.textPrimary
                         },
+                    )
+                }
+            }
+            if (!msg.isUser && !msg.isError && onSpeak != null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    AikoCircleIconBtn(
+                        icon = Icons.Rounded.VolumeUp,
+                        contentDescription = "Speak Reply",
+                        onClick = { onSpeak(msg.content) },
+                        size = 28.dp,
                     )
                 }
             }

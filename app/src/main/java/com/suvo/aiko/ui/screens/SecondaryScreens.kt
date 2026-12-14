@@ -258,7 +258,7 @@ fun TeachByDemoScreen(vm: AikoViewModel, onBack: () -> Unit, onRunPlaybook: (Str
                                 val saved = TeachByDemoEngine.stopAndSave(title)
                                 title = ""
                                 vm.refreshState()
-                                Toast.makeText(context, if (saved != null) "Saved "${saved.title}" (${saved.steps.size} steps)" else "No steps captured", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, if (saved != null) "Saved \"${saved.title}\" (${saved.steps.size} steps)" else "No steps captured", Toast.LENGTH_SHORT).show()
                             }) {
                                 Text("Stop & Save", style = MaterialTheme.typography.labelLarge, color = c.onPrimaryCta, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
                             }
@@ -560,6 +560,85 @@ fun EngineScreen(
                         val sel = state.themeMode == mode
                         AikoPill(bg = if (sel) c.primaryCta else c.surfacePill, onClick = { vm.setThemeMode(mode) }) {
                             Text(mode.name.lowercase().replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.labelMedium, color = if (sel) c.onPrimaryCta else c.textPrimary, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
+                        }
+                    }
+                }
+            }
+            item(key = "telemetry_card") {
+                Row(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.surface).padding(14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column {
+                        Text("Session Token Telemetry", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = c.textPrimary)
+                        Text(
+                            "Prompt: ${state.totalPromptTokens} · Completion: ${state.totalCompletionTokens} · Failover: ${state.llmConfigs.size} provider(s)",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = c.textSecondary,
+                        )
+                    }
+                }
+            }
+            item(key = "context_files_card") {
+                val fileNames = listOf("SOUL.md", "USER.md", "MEMORY.md", "AGENTS.md")
+                var selectedFile by remember { mutableStateOf("SOUL.md") }
+                var fileText by remember(selectedFile) { mutableStateOf(AikoSecurityGuard.readContextFile(context, selectedFile)) }
+                Column(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.surface).padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text("Identity & Context Files", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = c.textPrimary)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        fileNames.forEach { fn ->
+                            val sel = selectedFile == fn
+                            AikoPill(bg = if (sel) c.primaryCta else c.surfacePill, onClick = { selectedFile = fn }) {
+                                Text(fn.removeSuffix(".md"), style = MaterialTheme.typography.labelSmall, color = if (sel) c.onPrimaryCta else c.textPrimary, modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp))
+                            }
+                        }
+                    }
+                    OutlinedTextField(
+                        value = fileText,
+                        onValueChange = { fileText = it },
+                        minLines = 3,
+                        maxLines = 6,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    AikoPill(bg = c.primaryCta, onClick = {
+                        val ok = AikoSecurityGuard.writeContextFile(context, selectedFile, fileText)
+                        Toast.makeText(context, if (ok) "Saved $selectedFile" else "Blocked by Prompt-Injection Guard", Toast.LENGTH_SHORT).show()
+                    }) {
+                        Text("Save $selectedFile", style = MaterialTheme.typography.labelMedium, color = c.onPrimaryCta, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
+                    }
+                }
+            }
+            item(key = "gateway_bridge_card") {
+                var tgToken by remember(state.gatewayConfig) { mutableStateOf(state.gatewayConfig.telegramBotToken) }
+                var chatId by remember(state.gatewayConfig) { mutableStateOf(state.gatewayConfig.allowedChatId) }
+                var webhook by remember(state.gatewayConfig) { mutableStateOf(state.gatewayConfig.webhookUrl) }
+                Column(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.surface).padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Messaging Gateway (Telegram + Webhook)", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = c.textPrimary)
+                        Text(state.gatewayStatus, style = MaterialTheme.typography.labelSmall, color = if (state.gatewayRunning) c.success else c.textSecondary)
+                    }
+                    OutlinedTextField(value = tgToken, onValueChange = { tgToken = it }, label = { Text("Telegram Bot Token") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = chatId, onValueChange = { chatId = it }, label = { Text("Allowed Chat ID (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = webhook, onValueChange = { webhook = it }, label = { Text("Outbound Webhook URL (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AikoPill(bg = c.surfacePill, onClick = {
+                            vm.saveGatewayConfig(tgToken, chatId, webhook)
+                            Toast.makeText(context, "Gateway saved", Toast.LENGTH_SHORT).show()
+                        }) {
+                            Text("Save", style = MaterialTheme.typography.labelMedium, color = c.textPrimary, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
+                        }
+                        AikoPill(bg = if (state.gatewayRunning) c.dangerContainer else c.primaryCta, onClick = {
+                            vm.saveGatewayConfig(tgToken, chatId, webhook)
+                            vm.toggleGateway(context)
+                        }) {
+                            Text(if (state.gatewayRunning) "Stop Gateway" else "Start Gateway", style = MaterialTheme.typography.labelMedium, color = if (state.gatewayRunning) c.danger else c.onPrimaryCta, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
                         }
                     }
                 }

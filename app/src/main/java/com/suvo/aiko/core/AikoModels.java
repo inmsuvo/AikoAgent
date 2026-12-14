@@ -19,7 +19,7 @@ public final class AikoModels {
     }
 
     public enum AgentMode {
-        ACT, PLAN, AUTO
+        ACT, PLAN, ACCEPT_EDITS, AUTO
     }
 
     public static final class BotProfile {
@@ -350,6 +350,64 @@ public final class AikoModels {
             this.fileName = fileName == null ? "" : fileName;
             this.backupContent = backupContent == null ? "" : backupContent;
             this.createdAtMs = createdAtMs;
+        }
+    }
+
+    public static final class UserQuestionRequest {
+        public final String id;
+        public final String botName;
+        public final String question;
+        public final List<String> options;
+
+        public UserQuestionRequest(String id, String botName, String question, List<String> options) {
+            this.id = id;
+            this.botName = botName == null ? "Aiko" : botName;
+            this.question = question == null ? "" : question;
+            this.options = options == null ? new ArrayList<>() : new ArrayList<>(options);
+        }
+    }
+
+    public static final class GatewayConfig {
+        public final String telegramBotToken;
+        public final String allowedChatId;
+        public final String webhookUrl;
+        public final boolean enabled;
+
+        public GatewayConfig(String telegramBotToken, String allowedChatId, String webhookUrl, boolean enabled) {
+            this.telegramBotToken = telegramBotToken == null ? "" : telegramBotToken.trim();
+            this.allowedChatId = allowedChatId == null ? "" : allowedChatId.trim();
+            this.webhookUrl = webhookUrl == null ? "" : webhookUrl.trim();
+            this.enabled = enabled;
+        }
+    }
+
+    public static final class AikoProject {
+        public final String id;
+        public final String name;
+        public final String instructions;
+        public final String knowledgeNotes;
+        public final long updatedAtMs;
+
+        public AikoProject(String id, String name, String instructions, String knowledgeNotes, long updatedAtMs) {
+            this.id = id;
+            this.name = name == null ? "" : name;
+            this.instructions = instructions == null ? "" : instructions;
+            this.knowledgeNotes = knowledgeNotes == null ? "" : knowledgeNotes;
+            this.updatedAtMs = updatedAtMs;
+        }
+    }
+
+    public static final class ChronicleEntry {
+        public final String id;
+        public final String tag;
+        public final String summary;
+        public final long timestampMs;
+
+        public ChronicleEntry(String id, String tag, String summary, long timestampMs) {
+            this.id = id;
+            this.tag = tag == null ? "Note" : tag;
+            this.summary = summary == null ? "" : summary;
+            this.timestampMs = timestampMs;
         }
     }
 }

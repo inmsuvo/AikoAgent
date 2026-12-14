@@ -38,6 +38,14 @@ public final class AikoStorage {
     private final List<AgentTodo> agentTodos = new ArrayList<>();
     private final List<AgentHook> agentHooks = new ArrayList<>();
     private final List<WorkspaceCheckpoint> checkpoints = new ArrayList<>();
+    private GatewayConfig gatewayConfig = new GatewayConfig("", "", "", false);
+    private long totalPromptTokens = 0L;
+    private long totalCompletionTokens = 0L;
+    private final List<AikoProject> projects = new ArrayList<>();
+    private String activeProjectId = "";
+    private final List<ChronicleEntry> chronicle = new ArrayList<>();
+    private boolean deepThinkEnabled = false;
+    private boolean deepSearchEnabled = false;
 
     public static synchronized void init(Context context) {
         if (instance == null) {
@@ -58,6 +66,34 @@ public final class AikoStorage {
         loadMcpServers();
         loadAgentSkills();
         loadHarnessState();
+        syncExistingToDatabaseAsync();
+    }
+
+    private void syncExistingToDatabaseAsync() {
+        AikoDatabase db = AikoDatabase.get();
+        if (db == null) return;
+        final List<MemoryEntry> memSnap = new ArrayList<>(memories);
+        final List<AgentSkill> skSnap = new ArrayList<>(agentSkills);
+        final Map<String, List<ChatMessage>> dmSnap = new LinkedHashMap<>();
+        for (Map.Entry<String, List<ChatMessage>> e : dmMessages.entrySet()) {
+            dmSnap.put(e.getKey(), new ArrayList<>(e.getValue()));
+        }
+        final Map<String, List<ChatMessage>> grpSnap = new LinkedHashMap<>();
+        for (Map.Entry<String, List<ChatMessage>> e : groupMessages.entrySet()) {
+            grpSnap.put(e.getKey(), new ArrayList<>(e.getValue()));
+        }
+        Thread t = new Thread(() -> {
+            for (MemoryEntry m : memSnap) db.indexMemory(m.id, m.category, m.title, m.content, m.updatedAtMs);
+            for (AgentSkill sk : skSnap) db.indexSkill(sk.id, sk.name, sk.triggerHint, sk.procedure, sk.updatedAtMs);
+            for (Map.Entry<String, List<ChatMessage>> e : dmSnap.entrySet()) {
+                for (ChatMessage m : e.getValue()) db.indexMessage(m.id, "DM:" + e.getKey(), m.senderName, m.content, m.timestampMs);
+            }
+            for (Map.Entry<String, List<ChatMessage>> e : grpSnap.entrySet()) {
+                for (ChatMessage m : e.getValue()) db.indexMessage(m.id, "Group:" + e.getKey(), m.senderName, m.content, m.timestampMs);
+            }
+        }, "aiko-fts-sync");
+        t.setDaemon(true);
+        t.start();
     }
 
     private void seedDefaults() {
@@ -512,7 +548,10 @@ public final class AikoStorage {
         return new ArrayList<>(dmMessages.getOrDefault(botId, Collections.emptyList()));
     }
     public synchronized void appendDmMessage(String botId, ChatMessage msg) {
-        dmMessages.computeIfAbsent(botId, k -> new ArrayList<>()).add(msg); saveState();
+        dmMessages.computeIfAbsent(botId, k -> new ArrayList<>()).add(msg);
+        AikoDatabase db = AikoDatabase.get();
+        if (db != null) db.indexMessage(msg.id, "DM:" + botId, msg.senderName, msg.content, msg.timestampMs);
+        saveState();
     }
     public synchronized void clearDmMessages(String botId) {
         dmMessages.remove(botId); saveState();
@@ -526,7 +565,10 @@ public final class AikoStorage {
         return new ArrayList<>(groupMessages.getOrDefault(groupId, Collections.emptyList()));
     }
     public synchronized void appendGroupMessage(String groupId, ChatMessage msg) {
-        groupMessages.computeIfAbsent(groupId, k -> new ArrayList<>()).add(msg); saveState();
+        groupMessages.computeIfAbsent(groupId, k -> new ArrayList<>()).add(msg);
+        AikoDatabase db = AikoDatabase.get();
+        if (db != null) db.indexMessage(msg.id, "Group:" + groupId, msg.senderName, msg.content, msg.timestampMs);
+        saveState();
     }
     public synchronized void clearGroupMessages(String groupId) {
         groupMessages.remove(groupId); saveState();
@@ -555,7 +597,12 @@ public final class AikoStorage {
     }
 
     public synchronized List<MemoryEntry> getMemories() { return new ArrayList<>(memories); }
-    public synchronized void addMemory(MemoryEntry m) { memories.add(0, m); saveState(); }
+    public synchronized void addMemory(MemoryEntry m) {
+        memories.add(0, m);
+        AikoDatabase db = AikoDatabase.get();
+        if (db != null) db.indexMemory(m.id, m.category, m.title, m.content, m.updatedAtMs);
+        saveState();
+    }
     public synchronized void togglePinMemory(String id) {
         for (int i = 0; i < memories.size(); i++) {
             MemoryEntry m = memories.get(i);
@@ -566,7 +613,12 @@ public final class AikoStorage {
             }
         }
     }
-    public synchronized void deleteMemory(String id) { memories.removeIf(m -> m.id.equals(id)); saveState(); }
+    public synchronized void deleteMemory(String id) {
+        memories.removeIf(m -> m.id.equals(id));
+        AikoDatabase db = AikoDatabase.get();
+        if (db != null) db.deleteMemoryIndex(id);
+        saveState();
+    }
 
     public synchronized List<StandingRule> getRules() { return new ArrayList<>(rules); }
     public synchronized void addRule(StandingRule r) { rules.add(0, r); saveState(); }
@@ -683,6 +735,8 @@ public final class AikoStorage {
 
     public synchronized List<AgentSkill> getAgentSkills() { return new ArrayList<>(agentSkills); }
     public synchronized void upsertAgentSkill(AgentSkill sk) {
+        AikoDatabase db = AikoDatabase.get();
+        if (db != null) db.indexSkill(sk.id, sk.name, sk.triggerHint, sk.procedure, sk.updatedAtMs);
         for (int i = 0; i < agentSkills.size(); i++) {
             if (agentSkills.get(i).name.equalsIgnoreCase(sk.name)) {
                 agentSkills.set(i, sk);
@@ -695,6 +749,8 @@ public final class AikoStorage {
     }
     public synchronized void deleteAgentSkill(String id) {
         agentSkills.removeIf(sk -> sk.id.equals(id));
+        AikoDatabase db = AikoDatabase.get();
+        if (db != null) db.deleteSkillIndex(id);
         saveAgentSkills();
     }
     private void loadAgentSkills() {
@@ -822,6 +878,40 @@ public final class AikoStorage {
                     ));
                 }
             }
+            JSONObject gw = root.optJSONObject("gateway");
+            if (gw != null) {
+                gatewayConfig = new GatewayConfig(
+                    gw.optString("tgToken"), gw.optString("chatId"),
+                    gw.optString("webhook"), gw.optBoolean("enabled", false)
+                );
+            }
+            totalPromptTokens = root.optLong("totalPromptTokens", 0L);
+            totalCompletionTokens = root.optLong("totalCompletionTokens", 0L);
+            activeProjectId = root.optString("activeProjectId", "");
+            deepThinkEnabled = root.optBoolean("deepThinkEnabled", false);
+            deepSearchEnabled = root.optBoolean("deepSearchEnabled", false);
+            projects.clear();
+            JSONArray pArr = root.optJSONArray("projects");
+            if (pArr != null) {
+                for (int i = 0; i < pArr.length(); i++) {
+                    JSONObject o = pArr.getJSONObject(i);
+                    projects.add(new AikoProject(
+                        o.optString("id"), o.optString("name"),
+                        o.optString("instructions"), o.optString("knowledge"), o.optLong("updatedAtMs")
+                    ));
+                }
+            }
+            chronicle.clear();
+            JSONArray chArr = root.optJSONArray("chronicle");
+            if (chArr != null) {
+                for (int i = 0; i < chArr.length(); i++) {
+                    JSONObject o = chArr.getJSONObject(i);
+                    chronicle.add(new ChronicleEntry(
+                        o.optString("id"), o.optString("tag", "Life"),
+                        o.optString("summary"), o.optLong("timestampMs")
+                    ));
+                }
+            }
         } catch (Throwable ignored) {}
     }
 
@@ -848,7 +938,83 @@ public final class AikoStorage {
                     .put("backupContent", cp.backupContent).put("createdAtMs", cp.createdAtMs));
             }
             root.put("checkpoints", cArr);
+            root.put("gateway", new JSONObject()
+                .put("tgToken", gatewayConfig.telegramBotToken)
+                .put("chatId", gatewayConfig.allowedChatId)
+                .put("webhook", gatewayConfig.webhookUrl)
+                .put("enabled", gatewayConfig.enabled));
+            root.put("totalPromptTokens", totalPromptTokens);
+            root.put("totalCompletionTokens", totalCompletionTokens);
+            root.put("activeProjectId", activeProjectId);
+            root.put("deepThinkEnabled", deepThinkEnabled);
+            root.put("deepSearchEnabled", deepSearchEnabled);
+            JSONArray pArr = new JSONArray();
+            for (AikoProject p : projects) {
+                pArr.put(new JSONObject().put("id", p.id).put("name", p.name)
+                    .put("instructions", p.instructions).put("knowledge", p.knowledgeNotes).put("updatedAtMs", p.updatedAtMs));
+            }
+            root.put("projects", pArr);
+            JSONArray chArr = new JSONArray();
+            for (ChronicleEntry ce : chronicle) {
+                chArr.put(new JSONObject().put("id", ce.id).put("tag", ce.tag)
+                    .put("summary", ce.summary).put("timestampMs", ce.timestampMs));
+            }
+            root.put("chronicle", chArr);
             Files.write(new File(rootDir, "agent_harness.json").toPath(), root.toString().getBytes(StandardCharsets.UTF_8));
         } catch (Throwable ignored) {}
     }
+
+    public synchronized GatewayConfig getGatewayConfig() { return gatewayConfig; }
+    public synchronized void setGatewayConfig(GatewayConfig cfg) {
+        this.gatewayConfig = cfg == null ? new GatewayConfig("", "", "", false) : cfg;
+        saveHarnessState();
+    }
+    public synchronized long getTotalPromptTokens() { return totalPromptTokens; }
+    public synchronized long getTotalCompletionTokens() { return totalCompletionTokens; }
+    public synchronized void recordTokenUsage(long promptToks, long completionToks) {
+        this.totalPromptTokens += Math.max(0L, promptToks);
+        this.totalCompletionTokens += Math.max(0L, completionToks);
+        saveHarnessState();
+    }
+
+    public synchronized List<AikoProject> getProjects() { return new ArrayList<>(projects); }
+    public synchronized String getActiveProjectId() { return activeProjectId; }
+    public synchronized AikoProject getActiveProject() {
+        for (AikoProject p : projects) if (p.id.equals(activeProjectId)) return p;
+        return null;
+    }
+    public synchronized void setActiveProjectId(String id) {
+        this.activeProjectId = id == null ? "" : id;
+        saveHarnessState();
+    }
+    public synchronized void upsertProject(AikoProject p, boolean activate) {
+        boolean found = false;
+        for (int i = 0; i < projects.size(); i++) {
+            if (projects.get(i).id.equals(p.id)) { projects.set(i, p); found = true; break; }
+        }
+        if (!found) projects.add(0, p);
+        if (activate) activeProjectId = p.id;
+        saveHarnessState();
+    }
+    public synchronized void deleteProject(String id) {
+        projects.removeIf(p -> p.id.equals(id));
+        if (activeProjectId.equals(id)) activeProjectId = "";
+        saveHarnessState();
+    }
+
+    public synchronized List<ChronicleEntry> getChronicle() { return new ArrayList<>(chronicle); }
+    public synchronized void addChronicleEntry(ChronicleEntry e) {
+        chronicle.add(0, e);
+        if (chronicle.size() > 80) chronicle.subList(80, chronicle.size()).clear();
+        saveHarnessState();
+    }
+    public synchronized void deleteChronicleEntry(String id) {
+        chronicle.removeIf(e -> e.id.equals(id));
+        saveHarnessState();
+    }
+
+    public synchronized boolean isDeepThinkEnabled() { return deepThinkEnabled; }
+    public synchronized void setDeepThinkEnabled(boolean v) { this.deepThinkEnabled = v; saveHarnessState(); }
+    public synchronized boolean isDeepSearchEnabled() { return deepSearchEnabled; }
+    public synchronized void setDeepSearchEnabled(boolean v) { this.deepSearchEnabled = v; saveHarnessState(); }
 }

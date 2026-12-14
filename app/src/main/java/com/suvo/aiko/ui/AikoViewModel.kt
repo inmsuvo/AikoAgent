@@ -35,6 +35,17 @@ data class AikoUiState(
     val agentTodos: List<AgentTodo> = emptyList(),
     val agentHooks: List<AgentHook> = emptyList(),
     val checkpoints: List<WorkspaceCheckpoint> = emptyList(),
+    val pendingQuestion: UserQuestionRequest? = null,
+    val gatewayConfig: GatewayConfig = GatewayConfig("", "", "", false),
+    val gatewayRunning: Boolean = false,
+    val gatewayStatus: String = "Stopped",
+    val totalPromptTokens: Long = 0L,
+    val totalCompletionTokens: Long = 0L,
+    val projects: List<AikoProject> = emptyList(),
+    val activeProjectId: String = "",
+    val chronicle: List<ChronicleEntry> = emptyList(),
+    val deepThinkEnabled: Boolean = false,
+    val deepSearchEnabled: Boolean = false,
     val dmMessages: Map<String, List<ChatMessage>> = emptyMap(),
     val groupMessages: Map<String, List<ChatMessage>> = emptyMap(),
     val isChatRunning: Boolean = false,
@@ -61,6 +72,7 @@ class AikoViewModel(application: Application) : AndroidViewModel(application) {
     private var chatCancelFlag = AtomicBoolean(false)
     private var groupCancelFlag = AtomicBoolean(false)
     private var approvalFuture: CompletableFuture<Boolean>? = null
+    private var questionFuture: CompletableFuture<String>? = null
 
     init {
         TeachByDemoEngine.setChangeListener { refreshState() }
@@ -98,6 +110,16 @@ class AikoViewModel(application: Application) : AndroidViewModel(application) {
                 agentTodos = s.agentTodos,
                 agentHooks = s.agentHooks,
                 checkpoints = s.checkpoints,
+                gatewayConfig = s.gatewayConfig,
+                gatewayRunning = AikoGatewayBridge.get().isRunning,
+                gatewayStatus = AikoGatewayBridge.get().lastStatus,
+                totalPromptTokens = s.totalPromptTokens,
+                totalCompletionTokens = s.totalCompletionTokens,
+                projects = s.projects,
+                activeProjectId = s.activeProjectId,
+                chronicle = s.chronicle,
+                deepThinkEnabled = s.isDeepThinkEnabled,
+                deepSearchEnabled = s.isDeepSearchEnabled,
                 dmMessages = dmMap,
                 groupMessages = grpMap,
                 isRecordingDemo = TeachByDemoEngine.isRecording(),
@@ -124,6 +146,13 @@ class AikoViewModel(application: Application) : AndroidViewModel(application) {
         f?.complete(approved)
     }
 
+    fun resolveUserQuestion(answer: String) {
+        val f = questionFuture
+        questionFuture = null
+        _state.update { it.copy(pendingQuestion = null) }
+        f?.complete(answer)
+    }
+
     private fun makeCallbacks(): AikoAgentOrchestrator.TurnCallbacks =
         object : AikoAgentOrchestrator.TurnCallbacks {
             override fun onStreamDelta(accumulatedText: String) {
@@ -138,9 +167,15 @@ class AikoViewModel(application: Application) : AndroidViewModel(application) {
                 _state.update { it.copy(pendingApproval = request) }
                 return fut
             }
+            override fun requestUserQuestion(request: UserQuestionRequest): CompletableFuture<String> {
+                val fut = CompletableFuture<String>()
+                questionFuture = fut
+                _state.update { it.copy(pendingQuestion = request) }
+                return fut
+            }
         }
 
-    fun sendDm(botId: String, prompt: String) {
+    fun sendDm(botId: String, prompt: String, attachedImageB64: String? = null) {
         val clean = prompt.trim()
         if (clean.isEmpty() || _state.value.isChatRunning) return
         val store = AikoStorage.get()
@@ -162,7 +197,7 @@ class AikoViewModel(application: Application) : AndroidViewModel(application) {
         activeChatJob = viewModelScope.launch(Dispatchers.IO) {
             try {
                 val reply = orchestrator.executeTurn(
-                    getApplication(), bot, history, clean, makeCallbacks(), chatCancelFlag
+                    getApplication(), bot, history, clean, attachedImageB64, makeCallbacks(), chatCancelFlag
                 )
                 store.appendDmMessage(bot.id, reply)
             } catch (e: CancellationException) {
@@ -178,7 +213,7 @@ class AikoViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 )
             } finally {
-                _state.update { it.copy(isChatRunning = false, streamingText = "", activeToolLabel = "", pendingApproval = null) }
+                _state.update { it.copy(isChatRunning = false, streamingText = "", activeToolLabel = "", pendingApproval = null, pendingQuestion = null) }
                 refreshState()
             }
         }
@@ -187,9 +222,10 @@ class AikoViewModel(application: Application) : AndroidViewModel(application) {
     fun stopChat() {
         chatCancelFlag.set(true)
         resolveApproval(false)
+        resolveUserQuestion("Cancelled")
         activeChatJob?.cancel()
         activeChatJob = null
-        _state.update { it.copy(isChatRunning = false, streamingText = "", activeToolLabel = "", pendingApproval = null) }
+        _state.update { it.copy(isChatRunning = false, streamingText = "", activeToolLabel = "", pendingApproval = null, pendingQuestion = null) }
     }
 
     fun clearDm(botId: String) {
@@ -241,7 +277,7 @@ class AikoViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 )
             } finally {
-                _state.update { it.copy(isGroupRunning = false, streamingText = "", activeToolLabel = "", pendingApproval = null) }
+                _state.update { it.copy(isGroupRunning = false, streamingText = "", activeToolLabel = "", pendingApproval = null, pendingQuestion = null) }
                 refreshState()
             }
         }
@@ -250,9 +286,10 @@ class AikoViewModel(application: Application) : AndroidViewModel(application) {
     fun stopGroup() {
         groupCancelFlag.set(true)
         resolveApproval(false)
+        resolveUserQuestion("Cancelled")
         activeGroupJob?.cancel()
         activeGroupJob = null
-        _state.update { it.copy(isGroupRunning = false, streamingText = "", activeToolLabel = "", pendingApproval = null) }
+        _state.update { it.copy(isGroupRunning = false, streamingText = "", activeToolLabel = "", pendingApproval = null, pendingQuestion = null) }
     }
 
     fun clearGroup(groupId: String) {
@@ -338,7 +375,7 @@ class AikoViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(isBriefGenerating = true) }
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                briefEngine.generateMorningBrief()
+                briefEngine.generateMorningBrief(context.applicationContext)
                 withContext(Dispatchers.Main) {
                     Toast.makeText(context, "Morning Brief generated", Toast.LENGTH_SHORT).show()
                 }
@@ -393,10 +430,24 @@ class AikoViewModel(application: Application) : AndroidViewModel(application) {
     fun cycleAgentMode() {
         val next = when (_state.value.agentMode) {
             AgentMode.ACT -> AgentMode.PLAN
-            AgentMode.PLAN -> AgentMode.AUTO
+            AgentMode.PLAN -> AgentMode.ACCEPT_EDITS
+            AgentMode.ACCEPT_EDITS -> AgentMode.AUTO
             AgentMode.AUTO -> AgentMode.ACT
         }
         setAgentMode(next)
+    }
+
+    fun saveGatewayConfig(token: String, chatId: String, webhook: String) {
+        AikoStorage.get().gatewayConfig = GatewayConfig(token, chatId, webhook, AikoGatewayBridge.get().isRunning)
+        refreshState()
+    }
+
+    fun toggleGateway(context: Context) {
+        val gw = AikoGatewayBridge.get()
+        if (gw.isRunning) gw.stop() else gw.start(context)
+        val cur = AikoStorage.get().gatewayConfig
+        AikoStorage.get().gatewayConfig = GatewayConfig(cur.telegramBotToken, cur.allowedChatId, cur.webhookUrl, gw.isRunning)
+        refreshState()
     }
 
     fun addAgentSkill(name: String, trigger: String, procedure: String) {
@@ -464,6 +515,10 @@ class AikoViewModel(application: Application) : AndroidViewModel(application) {
                 store.agentMode = AgentMode.ACT
                 "Switched to ACT mode (approval-gated execution)."
             }
+            cmd == "/edits" -> {
+                store.agentMode = AgentMode.ACCEPT_EDITS
+                "Switched to ACCEPT_EDITS mode (workspace file edits auto-approved; phone/shell still ask)."
+            }
             cmd == "/auto" -> {
                 store.agentMode = AgentMode.AUTO
                 "Switched to AUTO mode (auto-accept non-blocked tools)."
@@ -487,5 +542,62 @@ class AikoViewModel(application: Application) : AndroidViewModel(application) {
         )
         refreshState()
         return true
+    }
+
+    fun toggleDeepThink() {
+        val s = AikoStorage.get()
+        s.isDeepThinkEnabled = !s.isDeepThinkEnabled
+        refreshState()
+    }
+
+    fun toggleDeepSearch() {
+        val s = AikoStorage.get()
+        s.isDeepSearchEnabled = !s.isDeepSearchEnabled
+        refreshState()
+    }
+
+    fun createProject(name: String, instructions: String, knowledge: String) {
+        if (name.isBlank()) return
+        AikoStorage.get().upsertProject(
+            AikoProject("prj_${UUID.randomUUID().toString().take(8)}", name.trim(), instructions.trim(), knowledge.trim(), System.currentTimeMillis()),
+            true
+        )
+        refreshState()
+    }
+
+    fun selectProject(id: String) {
+        val cur = AikoStorage.get().activeProjectId
+        AikoStorage.get().activeProjectId = if (cur == id) "" else id
+        refreshState()
+    }
+
+    fun deleteProject(id: String) {
+        AikoStorage.get().deleteProject(id)
+        refreshState()
+    }
+
+    fun addChronicleEntry(tag: String, summary: String) {
+        if (summary.isBlank()) return
+        AikoStorage.get().addChronicleEntry(
+            ChronicleEntry("chr_${UUID.randomUUID().toString().take(8)}", tag.ifBlank { "Life" }, summary.trim(), System.currentTimeMillis())
+        )
+        refreshState()
+    }
+
+    fun deleteChronicleEntry(id: String) {
+        AikoStorage.get().deleteChronicleEntry(id)
+        refreshState()
+    }
+
+    fun generateCompanionCheckIn(context: Context) {
+        val appCtx = context.applicationContext
+        Toast.makeText(context, "Generating AI Companion Check-In...", Toast.LENGTH_SHORT).show()
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                briefEngine.generateCompanionCheckIn(appCtx)
+            }
+            refreshState()
+            Toast.makeText(appCtx, "Companion Check-In added to Chronicle", Toast.LENGTH_SHORT).show()
+        }
     }
 }

@@ -19,6 +19,8 @@ public final class RoutineScheduler {
 
     private RoutineScheduler() {}
 
+    public static void sync(Context appContext) { start(appContext); }
+
     public static synchronized void start(Context appContext) {
         Context ctx = appContext.getApplicationContext();
 
@@ -48,9 +50,9 @@ public final class RoutineScheduler {
                 long now = System.currentTimeMillis();
                 List<RoutineItem> list = store.getRoutines();
                 for (RoutineItem rt : list) {
-                    if (!rt.enabled || rt.lastRunMs <= 0L) continue;
+                    if (!rt.enabled) continue;
                     long intervalMs = Math.max(5, rt.intervalMinutes) * 60_000L;
-                    if (now - rt.lastRunMs >= intervalMs) {
+                    if (rt.lastRunMs <= 0L || (now - rt.lastRunMs) >= intervalMs) {
                         engine.runRoutine(ctx, rt);
                     }
                 }

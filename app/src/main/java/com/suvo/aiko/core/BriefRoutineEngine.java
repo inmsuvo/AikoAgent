@@ -75,6 +75,79 @@ public final class BriefRoutineEngine {
         return artifact;
     }
 
+    /**
+     * Generates a real LLM-powered Living Companion Check-In grounded in the user's
+     * saved memories, active project, recent chronicle entries, and open task tracker items.
+     */
+    public ChronicleEntry generateCompanionCheckIn(Context ctx) {
+        AikoStorage store = AikoStorage.get();
+        List<MemoryEntry> mems = store.getMemories();
+        List<ChronicleEntry> recentChronicle = store.getChronicle();
+        List<AgentTodo> todos = store.getAgentTodos();
+        AikoProject activePrj = store.getActiveProject();
+
+        StringBuilder prompt = new StringBuilder();
+        prompt.append("Date/Time: ")
+              .append(new SimpleDateFormat("EEE, MMM d · HH:mm", Locale.US).format(new Date()))
+              .append("\nActive Project: ")
+              .append(activePrj != null ? (activePrj.name + " — " + activePrj.instructions) : "General")
+              .append("\n\nRecent Memories:\n");
+        for (int i = 0; i < Math.min(8, mems.size()); i++) {
+            MemoryEntry m = mems.get(i);
+            prompt.append("- [").append(m.category).append("] ").append(m.title).append(": ").append(m.content).append('\n');
+        }
+        if (!todos.isEmpty()) {
+            prompt.append("\nCurrent Task Plan:\n");
+            for (AgentTodo td : todos) {
+                prompt.append("- [").append(td.status).append("] ").append(td.title).append('\n');
+            }
+        }
+        if (!recentChronicle.isEmpty()) {
+            prompt.append("\nPrevious Chronicle Notes:\n");
+            for (int i = 0; i < Math.min(4, recentChronicle.size()); i++) {
+                prompt.append("- ").append(recentChronicle.get(i).summary).append('\n');
+            }
+        }
+        prompt.append("\nWrite a warm, sharp 2-3 sentence proactive Companion Check-In referencing their real ongoing work/memories and suggesting one concrete next step.");
+
+        String summary;
+        LlmProviderConfig cfg = store.getActiveLlmConfig();
+        if (cfg != null && !cfg.apiKey.trim().isEmpty()) {
+            try {
+                summary = llm.complete(
+                    cfg,
+                    "You are Aiko, an observant personal AI companion. Be concise, grounded in the user's real context, never generic or cheesy.",
+                    Collections.emptyList(),
+                    prompt.toString()
+                ).trim();
+            } catch (Throwable t) {
+                summary = buildOfflineCheckIn(activePrj, mems, "LLM unavailable (" + t.getMessage() + ")");
+            }
+        } else {
+            summary = buildOfflineCheckIn(activePrj, mems, "Configure an API key in Studio -> Models for live AI check-ins");
+        }
+
+        ChronicleEntry entry = new ChronicleEntry(
+            "chr_" + UUID.randomUUID().toString().substring(0, 8),
+            "Check-In",
+            summary,
+            System.currentTimeMillis()
+        );
+        store.addChronicleEntry(entry);
+        store.recordAudit("Aiko Companion", "CHECK_IN", activePrj != null ? activePrj.name : "General", "COMPLETED");
+        if (ctx != null) {
+            postNotification(ctx, "Aiko Check-In", summary);
+        }
+        return entry;
+    }
+
+    private String buildOfflineCheckIn(AikoProject prj, List<MemoryEntry> mems, String note) {
+        String scope = prj != null ? prj.name : "General";
+        String latest = mems.isEmpty() ? "no saved memories yet" : mems.get(0).title;
+        return "[Offline Check-In · " + scope + "] Tracking " + mems.size()
+            + " memories (latest: " + latest + "). " + note + ".";
+    }
+
     public BriefArtifact runRoutine(RoutineItem routine) {
         return runRoutine(null, routine);
     }

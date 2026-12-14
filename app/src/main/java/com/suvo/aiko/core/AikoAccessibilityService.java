@@ -3,6 +3,7 @@ package com.suvo.aiko.core;
 import android.accessibilityservice.AccessibilityService;
 import android.graphics.Rect;
 import android.os.Build;
+import android.os.Bundle;
 import android.util.SparseArray;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -89,13 +90,114 @@ public class AikoAccessibilityService extends AccessibilityService {
         return VirtualDisplayController.get().dispatchTap((r.left + r.right) / 2, (r.top + r.bottom) / 2);
     }
 
+    /**
+     * Directly sets Unicode text (Hindi, Bengali, Emoji, symbols) into a matched or focused
+     * editable node using ACTION_SET_TEXT — far more reliable than shell `input text`.
+     */
+    public static String findAndSetText(String query, String text) {
+        AikoAccessibilityService svc = activeInstance;
+        if (svc == null) return "Accessibility Service not connected";
+        AccessibilityNodeInfo root = resolveTargetRoot(svc);
+        if (root == null) return "Active window root unavailable";
+        String safeText = text == null ? "" : text;
+        AccessibilityNodeInfo target = null;
+        if (query != null && !query.trim().isEmpty()) {
+            AccessibilityNodeInfo match = findFirstMatching(root, query.trim().toLowerCase(), 0);
+            if (match != null) {
+                target = findNearestEditable(match);
+            }
+        }
+        if (target == null) {
+            target = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+        }
+        if (target == null) {
+            target = findFirstEditable(root, 0);
+        }
+        if (target == null) return "Editable input field not found" + (query != null && !query.isEmpty() ? ": " + query : "");
+        target.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
+        Bundle args = new Bundle();
+        args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, safeText);
+        if (target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) {
+            return "Set text via Accessibility (" + safeText.length() + " chars)";
+        }
+        // Fallback: tap center and dispatch via clipboard/paste
+        Rect r = new Rect();
+        target.getBoundsInScreen(r);
+        VirtualDisplayController.get().dispatchTap((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+        return VirtualDisplayController.get().dispatchText(svc, safeText);
+    }
+
+    /**
+     * Scrolls the first scrollable container on the active Virtual Display forward or backward.
+     */
+    public static String scrollUi(String direction) {
+        boolean backward = direction != null && (
+            direction.equalsIgnoreCase("backward")
+                || direction.equalsIgnoreCase("up")
+                || direction.equalsIgnoreCase("prev")
+        );
+        AikoAccessibilityService svc = activeInstance;
+        if (svc != null) {
+            AccessibilityNodeInfo root = resolveTargetRoot(svc);
+            if (root != null) {
+                AccessibilityNodeInfo scrollable = findFirstScrollable(root, 0);
+                if (scrollable != null) {
+                    int action = backward
+                        ? AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+                        : AccessibilityNodeInfo.ACTION_SCROLL_FORWARD;
+                    if (scrollable.performAction(action)) {
+                        return "Scrolled " + (backward ? "backward" : "forward") + " via Accessibility";
+                    }
+                }
+            }
+        }
+        // Fallback to Virtual Display swipe gesture
+        return backward
+            ? VirtualDisplayController.get().dispatchSwipe(360, 320, 360, 960, 320)
+            : VirtualDisplayController.get().dispatchSwipe(360, 960, 360, 320, 320);
+    }
+
+    private static AccessibilityNodeInfo findNearestEditable(AccessibilityNodeInfo node) {
+        if (node == null) return null;
+        if (node.isEditable()) return node;
+        for (int i = 0; i < node.getChildCount(); i++) {
+            AccessibilityNodeInfo c = node.getChild(i);
+            if (c != null && c.isEditable()) return c;
+        }
+        AccessibilityNodeInfo p = node.getParent();
+        if (p != null && p.isEditable()) return p;
+        return node;
+    }
+
+    private static AccessibilityNodeInfo findFirstEditable(AccessibilityNodeInfo node, int depth) {
+        if (node == null || depth > 14) return null;
+        if (node.isEditable()) return node;
+        for (int i = 0; i < node.getChildCount(); i++) {
+            AccessibilityNodeInfo found = findFirstEditable(node.getChild(i), depth + 1);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    private static AccessibilityNodeInfo findFirstScrollable(AccessibilityNodeInfo node, int depth) {
+        if (node == null || depth > 14) return null;
+        if (node.isScrollable()) return node;
+        for (int i = 0; i < node.getChildCount(); i++) {
+            AccessibilityNodeInfo found = findFirstScrollable(node.getChild(i), depth + 1);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
     private static AccessibilityNodeInfo findFirstMatching(AccessibilityNodeInfo node, String needle, int depth) {
         if (node == null || depth > 16) return null;
         CharSequence t = node.getText();
         CharSequence d = node.getContentDescription();
+        CharSequence h = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O ? node.getHintText() : null;
         String id = node.getViewIdResourceName();
         if ((t != null && t.toString().toLowerCase().contains(needle)) ||
             (d != null && d.toString().toLowerCase().contains(needle)) ||
+            (h != null && h.toString().toLowerCase().contains(needle)) ||
             (id != null && id.toLowerCase().contains(needle))) {
             return node;
         }
@@ -115,6 +217,7 @@ public class AikoAccessibilityService extends AccessibilityService {
         sb.append("cls=").append(node.getClassName())
           .append(" click=").append(node.isClickable() ? "1" : "0")
           .append(" edit=").append(node.isEditable() ? "1" : "0")
+          .append(" scroll=").append(node.isScrollable() ? "1" : "0")
           .append(" bounds=[").append(r.left).append(",").append(r.top).append(",").append(r.right).append(",").append(r.bottom).append("]");
         if (text != null && text.length() > 0) sb.append(" text=").append(text);
         if (desc != null && desc.length() > 0) sb.append(" desc=").append(desc);

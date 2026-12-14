@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -47,10 +49,10 @@ fun BriefScreen(vm: AikoViewModel) {
         AikoDivider()
 
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            listOf("Brief", "Routines", "Rules", "Memory").forEach { tab ->
+            listOf("Brief", "Chronicle", "Projects", "Routines", "Rules", "Memory").forEach { tab ->
                 val sel = subTab == tab
                 AikoPill(bg = if (sel) c.primaryCta else c.surfacePill, onClick = { subTab = tab }) {
                     Text(tab, style = MaterialTheme.typography.labelMedium, color = if (sel) c.onPrimaryCta else c.textPrimary, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
@@ -102,6 +104,83 @@ fun BriefScreen(vm: AikoViewModel) {
                             }
                             IconButton(onClick = { vm.deleteBrief(br.id) }, modifier = Modifier.size(32.dp)) {
                                 Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete", tint = c.danger, modifier = Modifier.size(17.dp))
+                            }
+                        }
+                    }
+                }
+
+                "Chronicle" -> {
+                    item(key = "checkin_btn") {
+                        var noteText by remember { mutableStateOf("") }
+                        Column(
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.surface).padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text("Living Companion Chronicle", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = c.textPrimary)
+                            Text("Auto-distills preferences & milestones from your chats, plus daily companion check-ins.", style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                AikoPill(bg = c.primaryCta, onClick = { vm.generateCompanionCheckIn(context) }) {
+                                    Text("Daily Check-In", style = MaterialTheme.typography.labelMedium, color = c.onPrimaryCta, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
+                                }
+                            }
+                            OutlinedTextField(value = noteText, onValueChange = { noteText = it }, label = { Text("Add moment or goal…") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            AikoPill(bg = c.surfacePill, onClick = {
+                                if (noteText.isNotBlank()) { vm.addChronicleEntry("Moment", noteText); noteText = "" }
+                            }) {
+                                Text("Log Moment", style = MaterialTheme.typography.labelMedium, color = c.textPrimary, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
+                            }
+                        }
+                    }
+                    items(state.chronicle, key = { it.id }) { ce ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.surface).padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(ce.tag, style = MaterialTheme.typography.labelSmall, color = c.accent, fontWeight = FontWeight.SemiBold)
+                                Text(ce.summary, style = MaterialTheme.typography.bodySmall, color = c.textPrimary)
+                            }
+                            IconButton(onClick = { vm.deleteChronicleEntry(ce.id) }, modifier = Modifier.size(30.dp)) {
+                                Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete", tint = c.danger, modifier = Modifier.size(16.dp))
+                            }
+                        }
+                    }
+                }
+
+                "Projects" -> {
+                    item(key = "add_proj") {
+                        var pName by remember { mutableStateOf("") }
+                        var pInstr by remember { mutableStateOf("") }
+                        var pKnow by remember { mutableStateOf("") }
+                        Column(
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.surface).padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text("Project Workspaces (${state.projects.size})", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = c.textPrimary)
+                            OutlinedTextField(value = pName, onValueChange = { pName = it }, label = { Text("Project Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(value = pInstr, onValueChange = { pInstr = it }, label = { Text("Custom Project Instructions") }, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(value = pKnow, onValueChange = { pKnow = it }, label = { Text("Pinned Knowledge / Context") }, modifier = Modifier.fillMaxWidth())
+                            AikoPill(bg = c.primaryCta, onClick = {
+                                if (pName.isNotBlank()) { vm.createProject(pName, pInstr, pKnow); pName = ""; pInstr = ""; pKnow = "" }
+                            }) {
+                                Text("Create & Activate Project", style = MaterialTheme.typography.labelMedium, color = c.onPrimaryCta, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
+                            }
+                        }
+                    }
+                    items(state.projects, key = { it.id }) { prj ->
+                        val active = prj.id == state.activeProjectId
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (active) c.accentContainer else c.surface).clickable { vm.selectProject(prj.id) }.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(if (active) "${prj.name} · Active" else prj.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = if (active) c.accent else c.textPrimary)
+                                if (prj.instructions.isNotBlank()) Text(prj.instructions, style = MaterialTheme.typography.bodySmall, color = c.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                            IconButton(onClick = { vm.deleteProject(prj.id) }, modifier = Modifier.size(30.dp)) {
+                                Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete Project", tint = c.danger, modifier = Modifier.size(16.dp))
                             }
                         }
                     }
