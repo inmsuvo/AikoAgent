@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "com.suvo.aiko"
-    compileSdk = 35
+    compileSdk = 36
     ndkVersion = "26.3.11579264"
 
     defaultConfig {

@@ -71,8 +71,9 @@ fun ChatScreen(
 ) {
     val c = LocalAikoPalette.current
     val state by vm.state.collectAsState()
-    val bot = state.bots.firstOrNull { it.id == botId } ?: state.bots.firstOrNull()
-    val activeId = bot?.id ?: botId
+    var selectedBotId by remember(botId) { mutableStateOf(botId) }
+    val bot = state.bots.firstOrNull { it.id == selectedBotId } ?: state.bots.firstOrNull()
+    val activeId = bot?.id ?: selectedBotId
     val messages = state.dmMessages[activeId].orEmpty()
     val listState = rememberLazyListState()
 
@@ -608,7 +609,8 @@ fun ChatScreen(
                             .clip(RoundedCornerShape(12.dp))
                             .background(if (sel) c.accentContainer else Color.Transparent)
                             .clickable {
-                                vm.selectActiveBot(candidate.id)
+                                selectedBotId = candidate.id
+                                if (isHomeTab) vm.selectActiveBot(candidate.id)
                                 showBotSheet = false
                             }
                             .padding(horizontal = 10.dp, vertical = 10.dp),
@@ -798,7 +800,7 @@ fun ChatMessageBubble(
                     AikoCircleIconBtn(
                         icon = Icons.Rounded.VolumeUp,
                         contentDescription = "Speak Reply",
-                        onClick = { onSpeak(msg.content) },
+                        onClick = { onSpeak(visibleBody) },
                         size = 28.dp,
                     )
                 }

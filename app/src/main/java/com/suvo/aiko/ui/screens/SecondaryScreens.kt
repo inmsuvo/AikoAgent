@@ -237,6 +237,7 @@ fun TeachByDemoScreen(vm: AikoViewModel, onBack: () -> Unit, onRunPlaybook: (Str
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             AikoPill(bg = c.primaryCta, onClick = {
                                 TeachByDemoEngine.startRecording(title)
+                                vm.refreshState()
                                 Toast.makeText(context, "Recording started — perform steps in target app", Toast.LENGTH_SHORT).show()
                             }) {
                                 Text("Start Recording", style = MaterialTheme.typography.labelLarge, color = c.onPrimaryCta, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
@@ -310,6 +311,11 @@ fun VirtualDisplayScreen(vm: AikoViewModel, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var apps by remember { mutableStateOf<List<InstalledAppTile>>(emptyList()) }
     var appQuery by remember { mutableStateOf("") }
+    DisposableEffect(vd) {
+        val listener = Runnable { vm.refreshState() }
+        vd.addShizukuStateListener(listener)
+        onDispose { vd.removeShizukuStateListener(listener) }
+    }
 
     LaunchedEffect(Unit) {
         apps = withContext(Dispatchers.IO) {
@@ -383,10 +389,10 @@ fun VirtualDisplayScreen(vm: AikoViewModel, onBack: () -> Unit) {
                                         } else if (ev.action == MotionEvent.ACTION_UP) {
                                             val dx = ev.x - downX
                                             val dy = ev.y - downY
-                                            val x1 = ((downX / v.width) * VirtualDisplayController.VD_WIDTH).toInt()
-                                            val y1 = ((downY / v.height) * VirtualDisplayController.VD_HEIGHT).toInt()
-                                            val x2 = ((ev.x / v.width) * VirtualDisplayController.VD_WIDTH).toInt()
-                                            val y2 = ((ev.y / v.height) * VirtualDisplayController.VD_HEIGHT).toInt()
+                                            val x1 = ((downX / v.width) * vd.currentWidth).toInt()
+                                            val y1 = ((downY / v.height) * vd.currentHeight).toInt()
+                                            val x2 = ((ev.x / v.width) * vd.currentWidth).toInt()
+                                            val y2 = ((ev.y / v.height) * vd.currentHeight).toInt()
                                             if (kotlin.math.hypot(dx.toDouble(), dy.toDouble()) < 18.0) {
                                                 vd.dispatchTapAsync(x2, y2)
                                             } else {
@@ -410,6 +416,13 @@ fun VirtualDisplayScreen(vm: AikoViewModel, onBack: () -> Unit) {
                     }
                     AikoPill(onClick = { vd.dispatchKeyEventAsync(187) }) {
                         Text("Recents", style = MaterialTheme.typography.labelSmall, color = c.textPrimary, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+                    }
+                    AikoPill(onClick = {
+                        val res = vd.toggleOrientation()
+                        vm.refreshState()
+                        Toast.makeText(context, res, Toast.LENGTH_SHORT).show()
+                    }) {
+                        Text("Rotate", style = MaterialTheme.typography.labelSmall, color = c.textPrimary, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
                     }
                     AikoPill(bg = c.dangerContainer, onClick = {
                         vd.releaseVirtualDisplay()
