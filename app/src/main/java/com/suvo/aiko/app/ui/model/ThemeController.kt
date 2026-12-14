@@ -24,14 +24,14 @@ enum class ThemeMode(val storageKey: String) {
 
     companion object {
         fun fromStorageKey(value: String?): ThemeMode =
-            entries.firstOrNull { it.storageKey == value } ?: Light
+            entries.firstOrNull { it.storageKey == value } ?: System
     }
 }
 
 data class ThemePrefs(
-    val mode: ThemeMode = ThemeMode.Light,
-    val seedColor: Int? = 0xFFFABD00.toInt(),
-    val themeStyle: ThemeStyle = ThemeStyle.default(),
+    val mode: ThemeMode = ThemeMode.System,
+    val seedColor: Int? = 0xFF3B82F6.toInt(),
+    val themeStyle: ThemeStyle = ThemeStyle.LiquidGlass,
 ) {
     fun resolveDarkTheme(systemDark: Boolean): Boolean = when (mode) {
         ThemeMode.System -> systemDark

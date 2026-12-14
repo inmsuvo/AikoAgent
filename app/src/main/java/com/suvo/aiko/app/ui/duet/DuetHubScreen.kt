@@ -71,12 +71,21 @@ import com.suvo.aiko.uikit.dialog.AikoDialog
 import com.suvo.aiko.uikit.dialog.AikoDialogButton
 import com.suvo.aiko.uikit.screen.TopBarLoad
 import com.suvo.aiko.uikit.screen.aikoScreenTopPadding
+import androidx.compose.foundation.layout.Box
+import com.suvo.aiko.app.ui.shell.AikoCircleIconButton
+import com.suvo.aiko.app.ui.shell.AikoFloatingTopBar
+import com.suvo.aiko.app.ui.shell.AikoThemeTokens
 
 private enum class DuetTab(val label: String) {
     BRIEF("Brief"),
     ROUTINES("Routines"),
     RULES("Rules"),
     MEMORY("Memory & Artifacts"),
+}
+
+@Composable
+internal fun DuetHubContent() {
+    DuetHubScreen(onBack = {}, embeddedInShell = true)
 }
 
 @Composable
@@ -145,16 +154,19 @@ internal fun DuetHubScreen(
             ),
         )
     }
-    if (!embeddedInShell) {
-        RegisterPageChrome(chrome)
-    }
+    // Custom AikoFloatingTopBar handles header cleanly without outer screen chrome
 
-    LazyColumn(
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .navigationBarsPadding(),
-        contentPadding = PaddingValues(
-            top = aikoScreenTopPadding() + 8.dp,
+            .background(AikoThemeTokens.colors.canvas),
+    ) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (embeddedInShell) Modifier else Modifier.navigationBarsPadding()),
+            contentPadding = PaddingValues(
+                top = 84.dp,
             bottom = 28.dp,
             start = 16.dp,
             end = 16.dp,
@@ -358,6 +370,48 @@ internal fun DuetHubScreen(
                 }
             }
         }
+    }
+
+        AikoFloatingTopBar(
+            modifier = Modifier.align(Alignment.TopCenter),
+            left = {
+                if (!embeddedInShell) {
+                    AikoCircleIconButton(
+                        icon = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back",
+                        onClick = onBack,
+                    )
+                } else {
+                    Text(
+                        text = "Brief & Memory",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = AikoThemeTokens.colors.textPrimary,
+                        modifier = Modifier.padding(start = 4.dp),
+                    )
+                }
+            },
+            center = {
+                if (!embeddedInShell) {
+                    Text(
+                        text = "Brief & Memory",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = AikoThemeTokens.colors.textPrimary,
+                    )
+                }
+            },
+            right = {
+                AikoCircleIconButton(
+                    icon = Icons.Rounded.Sync,
+                    contentDescription = "Sync Hermes Memory",
+                    onClick = {
+                        DuetHermesRepository.syncPromptToActiveAgent()
+                        AikoToast.show("Synced Standing Rules & Hermes Memory to active bot")
+                    },
+                )
+            },
+        )
     }
 
     if (showAddRoutineDialog) {

@@ -57,6 +57,11 @@ import com.suvo.aiko.app.ui.nav.TopBarActionSpec
 import com.suvo.aiko.service.requireService
 import com.suvo.aiko.uikit.screen.TopBarLoad
 import com.suvo.aiko.uikit.screen.aikoScreenTopPadding
+import androidx.compose.foundation.layout.Box
+import com.suvo.aiko.app.ui.shell.AikoCircleIconButton
+import com.suvo.aiko.app.ui.shell.AikoFloatingTopBar
+import com.suvo.aiko.app.ui.shell.AikoThemeTokens
+import com.suvo.aiko.uikit.screen.AikoLocalBackdropContainer
 
 @Composable
 internal fun TeachByDemoScreen(
@@ -91,14 +96,21 @@ internal fun TeachByDemoScreen(
             ),
         )
     }
-    RegisterPageChrome(chrome)
+    // Custom AikoFloatingTopBar handles header
 
-    LazyColumn(
+    AikoLocalBackdropContainer(
         modifier = Modifier
             .fillMaxSize()
-            .navigationBarsPadding(),
-        contentPadding = PaddingValues(
-            top = aikoScreenTopPadding() + 8.dp,
+            .background(AikoThemeTokens.colors.canvas),
+    ) { backdropMod ->
+        Box(modifier = Modifier.fillMaxSize()) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(backdropMod)
+                    .navigationBarsPadding(),
+                contentPadding = PaddingValues(
+                    top = 84.dp,
             bottom = 24.dp,
             start = 16.dp,
             end = 16.dp,
@@ -260,6 +272,26 @@ private fun DemoStepRow(step: DemoStep) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+        }
+    }
+            AikoFloatingTopBar(
+                modifier = Modifier.align(Alignment.TopCenter),
+                left = {
+                    AikoCircleIconButton(
+                        icon = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back",
+                        onClick = onBack,
+                    )
+                },
+                center = {
+                    Text(
+                        text = "Teach by Demo",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = AikoThemeTokens.colors.textPrimary,
+                    )
+                },
+            )
         }
     }
 }

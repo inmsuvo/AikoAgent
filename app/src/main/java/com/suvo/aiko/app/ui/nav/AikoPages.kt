@@ -370,43 +370,44 @@ data class VirtualDisplayPage(
 
 data object BotsHubPage : AikoPage {
     override val routeKey: String = "bots-hub"
-    override val titleSpec: PageTitleSpec = TextTitle("Aiko Bots & Groups")
-    override val leftAction: TopBarActionSpec =
-        TopBarActionSpec(icon = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back Button")
+    override val titleSpec: PageTitleSpec = NoTitle
+    override val leftAction: TopBarActionSpec? = null
     override val rightAction: TopBarActionSpec? = null
+    override val showBlurLayer: Boolean = false
 }
 
 data class GroupChatPage(
     val groupId: String,
 ) : AikoPage {
     override val routeKey: String = "group-chat:$groupId"
-    override val titleSpec: PageTitleSpec = TextTitle("Group Chat")
-    override val leftAction: TopBarActionSpec =
-        TopBarActionSpec(icon = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back Button")
+    override val titleSpec: PageTitleSpec = NoTitle
+    override val leftAction: TopBarActionSpec? = null
     override val rightAction: TopBarActionSpec? = null
+    override val showBlurLayer: Boolean = false
 }
 
 data object TeachByDemoPage : AikoPage {
     override val routeKey: String = "teach-by-demo"
-    override val titleSpec: PageTitleSpec = TextTitle("Teach by Demo")
-    override val leftAction: TopBarActionSpec =
-        TopBarActionSpec(icon = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back Button")
+    override val titleSpec: PageTitleSpec = NoTitle
+    override val leftAction: TopBarActionSpec? = null
     override val rightAction: TopBarActionSpec? = null
+    override val showBlurLayer: Boolean = false
 }
 
 data object DuetHubPage : AikoPage {
     override val routeKey: String = "duet-hub"
-    override val titleSpec: PageTitleSpec = TextTitle("Brief, Rules & Memory")
-    override val leftAction: TopBarActionSpec =
-        TopBarActionSpec(icon = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back Button")
+    override val titleSpec: PageTitleSpec = NoTitle
+    override val leftAction: TopBarActionSpec? = null
     override val rightAction: TopBarActionSpec? = null
+    override val showBlurLayer: Boolean = false
 }
 
 data object AikoShellPage : AikoPage {
     override val routeKey: String = "aiko-shell"
-    override val titleSpec: PageTitleSpec = TextTitle("Aiko")
+    override val titleSpec: PageTitleSpec = NoTitle
     override val leftAction: TopBarActionSpec? = null
     override val rightAction: TopBarActionSpec? = null
+    override val showBlurLayer: Boolean = false
     override val backEnabled: Boolean = false
 }
 
@@ -414,8 +415,8 @@ data class GrokBotDmPage(
     val botId: String,
 ) : AikoPage {
     override val routeKey: String = "grok-dm:$botId"
-    override val titleSpec: PageTitleSpec = TextTitle("Aiko")
-    override val leftAction: TopBarActionSpec =
-        TopBarActionSpec(icon = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back Button")
+    override val titleSpec: PageTitleSpec = NoTitle
+    override val leftAction: TopBarActionSpec? = null
     override val rightAction: TopBarActionSpec? = null
+    override val showBlurLayer: Boolean = false
 }

@@ -64,8 +64,27 @@ import com.suvo.aiko.uikit.dialog.AikoDialog
 import com.suvo.aiko.uikit.dialog.AikoDialogButton
 import com.suvo.aiko.uikit.screen.TopBarLoad
 import com.suvo.aiko.uikit.screen.aikoScreenTopPadding
+import com.suvo.aiko.app.ui.shell.AikoCircleIconButton
+import com.suvo.aiko.app.ui.shell.AikoFloatingTopBar
+import com.suvo.aiko.app.ui.shell.AikoTheme
+import com.suvo.aiko.app.ui.shell.AikoThemeTokens
 
 private enum class HubFilter { ALL, BOTS, GROUPS }
+
+@Composable
+internal fun BotsHubContent(
+    onOpenBotDm: (AikoBotProfile) -> Unit,
+    onOpenGroup: (String) -> Unit,
+    onOpenTeachByDemo: () -> Unit,
+) {
+    BotsHubScreen(
+        onBack = {},
+        onOpenBotDm = onOpenBotDm,
+        onOpenGroup = onOpenGroup,
+        onOpenTeachByDemo = onOpenTeachByDemo,
+        embeddedInShell = true,
+    )
+}
 
 @Composable
 internal fun BotsHubScreen(
@@ -126,9 +145,7 @@ internal fun BotsHubScreen(
             ),
         )
     }
-    if (!embeddedInShell) {
-        RegisterPageChrome(chrome)
-    }
+    // Custom AikoFloatingTopBar handles header cleanly without outer screen chrome
 
     val q = searchQuery.trim().lowercase()
     val filteredBots = remember(bots, q) {
@@ -143,12 +160,17 @@ internal fun BotsHubScreen(
         }.sortedByDescending { it.updatedAtMs }
     }
 
-    LazyColumn(
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .navigationBarsPadding(),
-        contentPadding = PaddingValues(
-            top = aikoScreenTopPadding() + 8.dp,
+            .background(AikoThemeTokens.colors.canvas),
+    ) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (embeddedInShell) Modifier else Modifier.navigationBarsPadding()),
+            contentPadding = PaddingValues(
+                top = 84.dp,
             bottom = 24.dp,
             start = 16.dp,
             end = 16.dp,
@@ -237,6 +259,45 @@ internal fun BotsHubScreen(
                 )
             }
         }
+    }
+
+        AikoFloatingTopBar(
+            modifier = Modifier.align(Alignment.TopCenter),
+            left = {
+                if (!embeddedInShell) {
+                    AikoCircleIconButton(
+                        icon = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back",
+                        onClick = onBack,
+                    )
+                } else {
+                    Text(
+                        text = "Bots & Groups",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = AikoThemeTokens.colors.textPrimary,
+                        modifier = Modifier.padding(start = 4.dp),
+                    )
+                }
+            },
+            center = {
+                if (!embeddedInShell) {
+                    Text(
+                        text = "Bots & Groups",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = AikoThemeTokens.colors.textPrimary,
+                    )
+                }
+            },
+            right = {
+                AikoCircleIconButton(
+                    icon = Icons.Rounded.Add,
+                    contentDescription = "New Bot",
+                    onClick = { showCreateBotDialog = true },
+                )
+            },
+        )
     }
 
     if (showCreateBotDialog) {

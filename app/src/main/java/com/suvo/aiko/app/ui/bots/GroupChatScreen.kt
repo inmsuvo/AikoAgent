@@ -56,6 +56,11 @@ import com.suvo.aiko.app.ui.nav.TopBarActionSpec
 import com.suvo.aiko.uikit.infra.nav.pageViewModel
 import com.suvo.aiko.uikit.screen.TopBarLoad
 import com.suvo.aiko.uikit.screen.aikoScreenTopPadding
+import androidx.compose.material.icons.rounded.DeleteOutline
+import com.suvo.aiko.app.ui.shell.AikoCircleIconButton
+import com.suvo.aiko.app.ui.shell.AikoFloatingTopBar
+import com.suvo.aiko.app.ui.shell.AikoThemeTokens
+import com.suvo.aiko.uikit.screen.AikoLocalBackdropContainer
 
 @Composable
 internal fun GroupChatScreen(
@@ -102,14 +107,21 @@ internal fun GroupChatScreen(
             ),
         )
     }
-    RegisterPageChrome(chrome)
+    // Custom AikoFloatingTopBar handles header
 
-    Column(
+    AikoLocalBackdropContainer(
         modifier = Modifier
             .fillMaxSize()
-            .navigationBarsPadding()
-            .imePadding(),
-    ) {
+            .background(AikoThemeTokens.colors.canvas),
+    ) { backdropMod ->
+        Box(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(backdropMod)
+                    .navigationBarsPadding()
+                    .imePadding(),
+            ) {
         // Message stream
         LazyColumn(
             state = listState,
@@ -117,7 +129,7 @@ internal fun GroupChatScreen(
                 .fillMaxWidth()
                 .weight(1f),
             contentPadding = PaddingValues(
-                top = aikoScreenTopPadding() + 8.dp,
+                top = 84.dp,
                 bottom = 12.dp,
                 start = 14.dp,
                 end = 14.dp,
@@ -201,6 +213,33 @@ internal fun GroupChatScreen(
                     Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = "Send")
                 }
             }
+        }
+    }
+            AikoFloatingTopBar(
+                modifier = Modifier.align(Alignment.TopCenter),
+                left = {
+                    AikoCircleIconButton(
+                        icon = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back",
+                        onClick = onBack,
+                    )
+                },
+                center = {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = AikoThemeTokens.colors.textPrimary,
+                    )
+                },
+                right = {
+                    AikoCircleIconButton(
+                        icon = Icons.Rounded.DeleteOutline,
+                        contentDescription = "Clear Thread",
+                        onClick = { viewModel.clearHistory() },
+                    )
+                },
+            )
         }
     }
 }
