@@ -27,6 +27,10 @@ public class FloatingPreviewService extends Service {
     public static final String EXTRA_STATUS = "status_text";
     private static final String CHANNEL_ID = "aiko_floating_preview";
     private static volatile boolean running = false;
+    private static volatile Runnable stateListener = null;
+
+    public static void setStateListener(Runnable r) { stateListener = r; }
+    private static void notifyState() { Runnable r = stateListener; if (r != null) r.run(); }
 
     private WindowManager wm;
     private View overlayView;
@@ -55,6 +59,7 @@ public class FloatingPreviewService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         running = true;
+        notifyState();
         startForegroundNotification();
         String label = intent != null && intent.hasExtra(EXTRA_STATUS)
             ? intent.getStringExtra(EXTRA_STATUS)
@@ -160,10 +165,10 @@ public class FloatingPreviewService extends Service {
                 } else if (ev.getAction() == MotionEvent.ACTION_UP) {
                     float dx = ev.getX() - downX;
                     float dy = ev.getY() - downY;
-                    int x1 = (int) ((downX / v.getWidth()) * VirtualDisplayController.VD_WIDTH);
-                    int y1 = (int) ((downY / v.getHeight()) * VirtualDisplayController.VD_HEIGHT);
-                    int x2 = (int) ((ev.getX() / v.getWidth()) * VirtualDisplayController.VD_WIDTH);
-                    int y2 = (int) ((ev.getY() / v.getHeight()) * VirtualDisplayController.VD_HEIGHT);
+                    int x1 = (int) ((downX / v.getWidth()) * vd.getCurrentWidth());
+                    int y1 = (int) ((downY / v.getHeight()) * vd.getCurrentHeight());
+                    int x2 = (int) ((ev.getX() / v.getWidth()) * vd.getCurrentWidth());
+                    int y2 = (int) ((ev.getY() / v.getHeight()) * vd.getCurrentHeight());
                     if (Math.hypot(dx, dy) < 18f) {
                         vd.dispatchTapAsync(x2, y2);
                     } else {
@@ -249,6 +254,7 @@ public class FloatingPreviewService extends Service {
     @Override
     public void onDestroy() {
         running = false;
+        notifyState();
         VirtualDisplayController.get().detachPreviewSurface();
         if (wm != null && overlayView != null) {
             try { wm.removeView(overlayView); } catch (Throwable ignored) {}

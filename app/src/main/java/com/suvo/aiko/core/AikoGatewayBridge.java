@@ -25,6 +25,7 @@ public final class AikoGatewayBridge {
         .readTimeout(35, TimeUnit.SECONDS)
         .build();
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private final ExecutorService webhookExecutor = Executors.newSingleThreadExecutor();
     private final AtomicBoolean running = new AtomicBoolean(false);
     private volatile long lastUpdateId = 0L;
     private volatile String lastStatus = "Stopped";
@@ -63,7 +64,7 @@ public final class AikoGatewayBridge {
     public void dispatchWebhookEvent(String eventType, String summary) {
         GatewayConfig cfg = AikoStorage.get().getGatewayConfig();
         if (cfg.webhookUrl.isEmpty()) return;
-        executor.execute(() -> {
+        webhookExecutor.execute(() -> {
             try {
                 JSONObject payload = new JSONObject()
                     .put("event", eventType)

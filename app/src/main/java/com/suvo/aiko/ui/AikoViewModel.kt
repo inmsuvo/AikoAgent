@@ -76,6 +76,7 @@ class AikoViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         TeachByDemoEngine.setChangeListener { refreshState() }
+        FloatingPreviewService.setStateListener { refreshState() }
         refreshState()
     }
 
@@ -365,9 +366,14 @@ class AikoViewModel(application: Application) : AndroidViewModel(application) {
         AikoStorage.get().addRoutine(
             RoutineItem("rt_${UUID.randomUUID().toString().take(8)}", title.trim(), prompt.trim(), intervalMins.coerceAtLeast(5), true, 0L)
         )
+        RoutineScheduler.start(getApplication())
         refreshState()
     }
-    fun toggleRoutine(id: String) { AikoStorage.get().toggleRoutine(id); refreshState() }
+    fun toggleRoutine(id: String) {
+        AikoStorage.get().toggleRoutine(id)
+        RoutineScheduler.start(getApplication())
+        refreshState()
+    }
     fun deleteRoutine(id: String) { AikoStorage.get().deleteRoutine(id); refreshState() }
 
     fun generateMorningBrief(context: Context) {
