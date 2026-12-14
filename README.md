@@ -15,3 +15,4 @@ All-in-One Android Agent OS combining:
 
 ## Build on GitHub Actions
 Push this repository to GitHub; `.github/workflows/build.yml` automatically installs JDK 17, Android SDK 35, NDK 27, CMake 3.22.1, and Gradle 8.9, builds `app-debug.apk`, and uploads it as a workflow artifact.
+# AikoAgent
