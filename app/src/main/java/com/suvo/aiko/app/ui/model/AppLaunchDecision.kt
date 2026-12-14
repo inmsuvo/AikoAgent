@@ -1,32 +1,22 @@
 package com.suvo.aiko.app.ui.model
 
-import com.suvo.aiko.app.ui.nav.AikoShellPage
-import com.suvo.aiko.app.ui.nav.HomePage
-import com.suvo.aiko.app.ui.nav.StartupPage
 import com.suvo.aiko.app.ui.nav.AikoPage
-import com.suvo.aiko.repo.XRepo
+import com.suvo.aiko.app.ui.nav.AikoShellPage
 
 data class AppLaunchDecision(
     val initialPage: AikoPage,
-    val onboardingCompleted: Boolean,
-    // WHY: BCP-47 tag (empty = follow system), applied once in MainActivity before setContent.
-    val languageTag: String,
+    val shouldStartAssistantService: Boolean,
+    val languageTag: String = "",
 ) {
     companion object {
-        suspend fun resolve(
+        fun resolve(
             startupAssistantUi: StartupAssistantUi,
+            hasStoredConfig: Boolean = true,
+            languageTag: String = "",
         ): AppLaunchDecision {
-            val onboardingCompleted = XRepo.onboardingCompleted()
-            val languageTag = XRepo.languageTag()
-            val startupPage = when (startupAssistantUi) {
-                StartupAssistantUi.Breeno,
-                StartupAssistantUi.XiaoAi,
-                StartupAssistantUi.ChatOnly -> StartupPage
-            }
-            val initialPage: AikoPage = AikoShellPage
             return AppLaunchDecision(
-                initialPage = initialPage,
-                onboardingCompleted = onboardingCompleted,
+                initialPage = AikoShellPage,
+                shouldStartAssistantService = hasStoredConfig && startupAssistantUi != StartupAssistantUi.ChatOnly,
                 languageTag = languageTag,
             )
         }

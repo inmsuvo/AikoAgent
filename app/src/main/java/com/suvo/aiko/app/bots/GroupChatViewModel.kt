@@ -11,10 +11,11 @@ import com.suvo.aiko.api.model.ApprovalDecision
 import com.suvo.aiko.api.model.ApprovalRequest
 import com.suvo.aiko.api.model.TurnBlock
 import com.suvo.aiko.api.model.TurnOutcome
-import com.suvo.aiko.app.safety.MuseSafetyRepository
+import com.suvo.aiko.app.safety.AikoSafetyRepository
 import com.suvo.aiko.app.safety.SafetyPolicyVerdict
 import com.suvo.aiko.service.requireService
 import kotlinx.coroutines.CancellableContinuation
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -123,7 +124,25 @@ class GroupChatViewModel : ViewModel() {
         activeRunJob = viewModelScope.launch {
             try {
                 for (bot in targetBots) {
-                    runSingleBotTurn(groupId = groupId, bot = bot, userPrompt = text)
+                    try {
+                        runSingleBotTurn(groupId = groupId, bot = bot, userPrompt = text)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Throwable) {
+                        AikoBotRepository.appendGroupMessage(
+                            groupId,
+                            AikoGroupMessage(
+                                id = "err_${UUID.randomUUID().toString().take(8)}",
+                                senderId = bot.id,
+                                senderName = bot.name,
+                                senderHandle = bot.handle,
+                                isUser = false,
+                                content = "Error: ${e.message ?: e::class.simpleName ?: "Unknown failure"}",
+                                accentHex = bot.accentHex,
+                                isError = true,
+                            ),
+                        )
+                    }
                 }
             } finally {
                 activeAgent = null
@@ -169,13 +188,13 @@ class GroupChatViewModel : ViewModel() {
         val approver = object : Approver {
             override suspend fun decide(request: ApprovalRequest): ApprovalDecision {
                 if (request is ApprovalRequest.ToolExecution) {
-                    when (val verdict = MuseSafetyRepository.evaluateToolPolicy(request.toolName, request.command)) {
+                    when (val verdict = AikoSafetyRepository.evaluateToolPolicy(request.toolName, request.command)) {
                         SafetyPolicyVerdict.AutoAllow -> {
-                            MuseSafetyRepository.recordAudit(bot.name, "TOOL:${request.toolName}", request.command.take(60), "AUTO_ALLOWED")
+                            AikoSafetyRepository.recordAudit(bot.name, "TOOL:${request.toolName}", request.command.take(60), "AUTO_ALLOWED")
                             return ApprovalDecision.Allow
                         }
                         is SafetyPolicyVerdict.AutoBlock -> {
-                            MuseSafetyRepository.recordAudit(bot.name, "TOOL:${request.toolName}", request.command.take(60), "BLOCKED: ${verdict.reason}")
+                            AikoSafetyRepository.recordAudit(bot.name, "TOOL:${request.toolName}", request.command.take(60), "BLOCKED: ${verdict.reason}")
                             return ApprovalDecision.Deny
                         }
                         SafetyPolicyVerdict.RequireApproval -> Unit

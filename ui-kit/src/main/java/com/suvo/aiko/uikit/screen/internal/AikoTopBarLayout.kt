@@ -138,11 +138,20 @@ internal fun AikoTopBarLayout(
         }
     }
 
+    val titleHasContent = when (title) {
+        is LiquidScreenTitle.Text -> title.value.isNotEmpty()
+        is LiquidScreenTitle.Content -> true
+    }
+    val shouldInterceptTaps = isLeftButtonVisible || isRightButtonVisible || titleHasContent || overlayContent != null
+
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(topInset + AikoTopBarDefaults.ButtonSlotHeight)
-            .pointerInput(Unit) { detectTapGestures { } }
+            .then(
+                if (shouldInterceptTaps) Modifier.pointerInput(Unit) { detectTapGestures { } }
+                else Modifier
+            )
             .padding(horizontal = AikoTopBarDefaults.HorizontalPadding),
     ) {
         val effectiveHorizontalPadding by animateDpAsState(

@@ -212,6 +212,22 @@ fun LiquidScreen(
                     }
                 }
 
+                val resolvedShowLeftButton = showLeftButton ?: state.showLeftButton
+                val resolvedShowRightButton = showRightButton ?: state.showRightButton
+                val resolvedOnLeftClick = onLeftClick ?: state.onLeftClick
+                val resolvedOnRightClick = onRightClick ?: state.onRightClick
+                val hasNativeTitle = when (val t = state.title) {
+                    is LiquidScreenTitle.Text -> t.value.isNotEmpty()
+                    is LiquidScreenTitle.Content -> true
+                }
+                val hasNativeTopBar = state.showBlurLayer ||
+                    (resolvedShowLeftButton && leftButton != null) ||
+                    (resolvedShowRightButton && rightButton != null) ||
+                    hasNativeTitle ||
+                    overlayContent != null ||
+                    (!plateIsLiquid && topBarLoad != TopBarLoad.None)
+
+                if (hasNativeTopBar) {
                 Box(
                     modifier = Modifier
                         .zIndex(3f)
@@ -219,11 +235,6 @@ fun LiquidScreen(
                         .fillMaxWidth()
                         .height(chromeHeight),
                 ) {
-                    val resolvedShowLeftButton = showLeftButton ?: state.showLeftButton
-                    val resolvedShowRightButton = showRightButton ?: state.showRightButton
-                    val resolvedOnLeftClick = onLeftClick ?: state.onLeftClick
-                    val resolvedOnRightClick = onRightClick ?: state.onRightClick
-
                     AikoTopBar(
                         title = state.title,
                         titleDirection = state.titleDirection,
@@ -260,6 +271,7 @@ fun LiquidScreen(
                             )
                         }
                     }
+                }
                 }
             }
 

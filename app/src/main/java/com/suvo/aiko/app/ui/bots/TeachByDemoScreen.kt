@@ -184,10 +184,14 @@ internal fun TeachByDemoScreen(
                             AikoLightPill(
                                 containerColor = colors.surfacePill,
                                 onClick = {
-                                    context.startActivity(
-                                        Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                                    )
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                        )
+                                    }.onFailure {
+                                        AikoToast.show("Could not open Accessibility Settings")
+                                    }
                                 },
                             ) {
                                 Text(

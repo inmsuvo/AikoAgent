@@ -3,13 +3,10 @@ package com.suvo.aiko.app.ui.nav
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.ui.graphics.vector.ImageVector
-import com.suvo.aiko.uikit.infra.nav.Page
 import com.suvo.aiko.app.R
 import com.suvo.aiko.app.ui.viewer.ViewerContent
-import com.suvo.aiko.repo.BuiltinToolGroups
+import com.suvo.aiko.uikit.infra.nav.Page
 
 sealed interface PageTitleSpec
 
@@ -29,341 +26,47 @@ data class TopBarActionSpec(
     val contentDescription: String? = null,
 )
 
+enum class TitleBarMode { Pinned, Collapsible }
+
 sealed interface AikoPage : Page {
     val titleSpec: PageTitleSpec
     val leftAction: TopBarActionSpec?
     val rightAction: TopBarActionSpec?
     val showBlurLayer: Boolean
-        get() = true
-
-    // WHY: Pinned keeps the small title visible at top; Collapsible renders a large header that collapses on scroll.
+        get() = false
     val titleMode: TitleBarMode
         get() = TitleBarMode.Pinned
-
-    // WHY: disabling backEnabled suppresses system back pop on one-way onboarding entry pages.
     val backEnabled: Boolean
         get() = true
 }
 
-enum class TitleBarMode { Pinned, Collapsible }
-
-data object StartupPage : AikoPage {
-    override val routeKey: String = "startup"
+data object AikoShellPage : AikoPage {
+    override val routeKey: String = "aiko-shell"
     override val titleSpec: PageTitleSpec = NoTitle
     override val leftAction: TopBarActionSpec? = null
     override val rightAction: TopBarActionSpec? = null
     override val showBlurLayer: Boolean = false
-}
-
-data object OnboardingThemePage : AikoPage {
-    override val routeKey: String = "onboarding-theme"
-    override val titleSpec: PageTitleSpec = ResTitle(R.string.ui_settings_general_group_appearance)
-    override val leftAction: TopBarActionSpec? = null
-    override val rightAction: TopBarActionSpec? = null
     override val backEnabled: Boolean = false
-    override val titleMode: TitleBarMode = TitleBarMode.Collapsible
-}
-
-data object ProviderPickPage : AikoPage {
-    override val routeKey: String = "provider-pick"
-    override val titleSpec: PageTitleSpec = NoTitle
-    override val leftAction: TopBarActionSpec? = null
-    override val rightAction: TopBarActionSpec? = null
-    override val showBlurLayer: Boolean = false
-}
-
-data object SettingsProviderPickPage : AikoPage {
-    override val routeKey: String = "settings-provider-pick"
-    override val titleSpec: PageTitleSpec = NoTitle
-    override val leftAction: TopBarActionSpec? = null
-    override val rightAction: TopBarActionSpec? = null
-    override val showBlurLayer: Boolean = false
-}
-
-data class ConfigurePage(
-    val providerId: String? = null,
-    val explicitTitleSpec: PageTitleSpec? = null,
-) : AikoPage {
-    override val routeKey: String = if (providerId == null) "configure" else "configure:$providerId"
-    override val titleSpec: PageTitleSpec =
-        explicitTitleSpec ?: ResTitle(R.string.ui_onboard_configure_title)
-    override val leftAction: TopBarActionSpec =
-        TopBarActionSpec(icon = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back Button")
-    override val rightAction: TopBarActionSpec? = null
-}
-
-data class SavedConfigDetailPage(
-    val configId: String?,
-    val configName: String,
-    val providerId: String? = null,
-) : AikoPage {
-    val isCreating: Boolean
-        get() = configId == null
-    override val routeKey: String = "saved-config-detail:${configId ?: providerId ?: "new"}"
-    override val titleSpec: PageTitleSpec = TextTitle(configName)
-    override val leftAction: TopBarActionSpec =
-        TopBarActionSpec(icon = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back Button")
-
-    // WHY: rightAction is supplied dynamically via PageChrome so active configs cannot be deleted.
-    override val rightAction: TopBarActionSpec? = null
-}
-
-data object DonePage : AikoPage {
-    override val routeKey: String = "done"
-    override val titleSpec: PageTitleSpec = NoTitle
-    override val leftAction: TopBarActionSpec =
-        TopBarActionSpec(icon = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back Button")
-    override val rightAction: TopBarActionSpec? = null
-}
-
-data object OnboardingPreferencesPage : AikoPage {
-    override val routeKey: String = "onboarding-preferences"
-    override val titleSpec: PageTitleSpec = ResTitle(R.string.ui_onboard_preferences_title)
-    override val leftAction: TopBarActionSpec =
-        TopBarActionSpec(icon = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back Button")
-    override val rightAction: TopBarActionSpec? = null
-    override val titleMode: TitleBarMode = TitleBarMode.Collapsible
 }
 
 data object HomePage : AikoPage {
     override val routeKey: String = "home"
-    override val titleSpec: PageTitleSpec = ResTitle(R.string.ui_home_title)
-    override val leftAction: TopBarActionSpec? = null
-    override val rightAction: TopBarActionSpec = TopBarActionSpec(
-        icon = Icons.Default.MoreHoriz,
-        contentDescription = "More Button",
-    )
-}
-
-data object ConversationHistoryPage : AikoPage {
-    override val routeKey: String = "conversation-history"
-    override val titleSpec: PageTitleSpec = ResTitle(R.string.ui_conversation_history_title)
-    override val leftAction: TopBarActionSpec? = null
-    override val rightAction: TopBarActionSpec? = null
-}
-
-data object SettingsHomePage : AikoPage {
-    override val routeKey: String = "settings-home"
     override val titleSpec: PageTitleSpec = NoTitle
     override val leftAction: TopBarActionSpec? = null
     override val rightAction: TopBarActionSpec? = null
     override val showBlurLayer: Boolean = false
+    override val backEnabled: Boolean = false
 }
 
-data class SettingsDetailPage(
-    val group: AikoSettingsGroup,
-    val explicitTitleSpec: PageTitleSpec? = null,
+data class AikoBotDmPage(
+    val botId: String,
+    val initialPrompt: String? = null,
 ) : AikoPage {
-    override val routeKey: String = "settings-detail:${group.routeSuffix}"
-    override val titleSpec: PageTitleSpec = explicitTitleSpec ?: ResTitle(group.titleRes)
-    override val leftAction: TopBarActionSpec =
-        TopBarActionSpec(icon = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back Button")
-    override val rightAction: TopBarActionSpec? = null
-    override val titleMode: TitleBarMode = TitleBarMode.Collapsible
-}
-
-data class McpServerDetailPage(
-    val serverName: String,
-    val serverIndex: Int,
-    val isCreating: Boolean = false,
-) : AikoPage {
-    override val routeKey: String = "mcp-server-detail:$serverIndex:$serverName"
-    override val titleSpec: PageTitleSpec = TextTitle(serverName)
-    override val leftAction: TopBarActionSpec =
-        TopBarActionSpec(icon = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back Button")
-    override val rightAction: TopBarActionSpec? =
-        if (isCreating) null else TopBarActionSpec(icon = Icons.Default.Delete, contentDescription = "Delete Button")
-}
-
-data class QuickPromptDetailPage(
-    val promptName: String,
-    val promptIndex: Int,
-    val isCreating: Boolean = false,
-) : AikoPage {
-    override val routeKey: String = "quick-prompt-detail:$promptIndex:$promptName"
-    override val titleSpec: PageTitleSpec = TextTitle(promptName)
-    override val leftAction: TopBarActionSpec =
-        TopBarActionSpec(icon = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back Button")
-    override val rightAction: TopBarActionSpec? =
-        if (isCreating) null else TopBarActionSpec(icon = Icons.Default.Delete, contentDescription = "Delete Button")
-}
-
-data class TextActionDetailPage(
-    val actionName: String,
-    val actionIndex: Int,
-    val isCreating: Boolean = false,
-) : AikoPage {
-    override val routeKey: String = "text-action-detail:$actionIndex:$actionName"
-    override val titleSpec: PageTitleSpec = TextTitle(actionName)
-    override val leftAction: TopBarActionSpec =
-        TopBarActionSpec(icon = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back Button")
-    override val rightAction: TopBarActionSpec? =
-        if (isCreating) null else TopBarActionSpec(icon = Icons.Default.Delete, contentDescription = "Delete Button")
-}
-
-data class ExecutionRuleDetailPage(
-    val ruleName: String,
-    val ruleIndex: Int,
-    val isCreating: Boolean = false,
-) : AikoPage {
-    override val routeKey: String = "execution-rule-detail:$ruleIndex:$ruleName"
-    override val titleSpec: PageTitleSpec = TextTitle(ruleName)
-    override val leftAction: TopBarActionSpec =
-        TopBarActionSpec(icon = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back Button")
-    override val rightAction: TopBarActionSpec? = null
-}
-
-data class TakeoverRuleDetailPage(
-    val ruleId: String?,
-    val ruleName: String,
-    val ruleIndex: Int,
-    val isCreating: Boolean = false,
-) : AikoPage {
-    override val routeKey: String = "takeover-rule-detail:${ruleId ?: "new"}:$ruleIndex:$ruleName"
-    override val titleSpec: PageTitleSpec = TextTitle(ruleName)
-    override val leftAction: TopBarActionSpec =
-        TopBarActionSpec(icon = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back Button")
-    override val rightAction: TopBarActionSpec? =
-        if (isCreating) null else TopBarActionSpec(icon = Icons.Default.Delete, contentDescription = "Delete Button")
-}
-
-data class MaskingRuleDetailPage(
-    val ruleId: String?,
-    val ruleName: String,
-    val ruleIndex: Int,
-    val isCreating: Boolean = false,
-) : AikoPage {
-    override val routeKey: String = "masking-rule-detail:${ruleId ?: "new"}:$ruleIndex:$ruleName"
-    override val titleSpec: PageTitleSpec = TextTitle(ruleName)
-    override val leftAction: TopBarActionSpec =
-        TopBarActionSpec(icon = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back Button")
-    override val rightAction: TopBarActionSpec? =
-        if (isCreating) null else TopBarActionSpec(icon = Icons.Default.Delete, contentDescription = "Delete Button")
-}
-
-data object PromptEditPage : AikoPage {
-    override val routeKey: String = "prompt-edit"
-    override val titleSpec: PageTitleSpec = ResTitle(R.string.ui_settings_configure_prompt_label)
-    override val leftAction: TopBarActionSpec =
-        TopBarActionSpec(icon = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back Button")
-    override val rightAction: TopBarActionSpec? = null
-}
-
-data class EnvContextVariableDetailPage(
-    val variableKey: String?,
-    val isCreating: Boolean,
-) : AikoPage {
-    override val routeKey: String = "env-context-variable-detail:${variableKey ?: "new"}"
-    override val titleSpec: PageTitleSpec =
-        if (isCreating) ResTitle(R.string.ui_settings_env_context_variable_title_create)
-        else TextTitle(variableKey.orEmpty())
-    override val leftAction: TopBarActionSpec =
-        TopBarActionSpec(icon = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back Button")
-    override val rightAction: TopBarActionSpec? =
-        if (isCreating) null else TopBarActionSpec(icon = Icons.Default.Delete, contentDescription = "Delete Button")
-}
-
-data class SavedConfigPromptEditPage(
-    val configId: String?,
-    val providerId: String? = null,
-) : AikoPage {
-    override val routeKey: String = "saved-config-prompt-edit:${configId ?: providerId ?: "new"}"
-    override val titleSpec: PageTitleSpec = ResTitle(R.string.ui_settings_configure_prompt_label)
-    override val leftAction: TopBarActionSpec =
-        TopBarActionSpec(icon = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back Button")
-    override val rightAction: TopBarActionSpec? = null
-}
-
-data object CustomPyToolsPage : AikoPage {
-    override val routeKey: String = "custom-py-tools"
-    override val titleSpec: PageTitleSpec = ResTitle(R.string.custom_py_tool_page_title)
-    override val leftAction: TopBarActionSpec =
-        TopBarActionSpec(icon = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back Button")
-    override val rightAction: TopBarActionSpec? = null
-    override val titleMode: TitleBarMode = TitleBarMode.Collapsible
-}
-
-data class CustomPyToolDetailPage(
-    val toolName: String,
-    val toolIndex: Int,
-    val isCreating: Boolean = false,
-) : AikoPage {
-    override val routeKey: String = "custom-py-tool-detail:$toolIndex:$toolName"
-    override val titleSpec: PageTitleSpec = TextTitle(toolName)
-    override val leftAction: TopBarActionSpec =
-        TopBarActionSpec(icon = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back Button")
-    override val rightAction: TopBarActionSpec? =
-        if (isCreating) null else TopBarActionSpec(icon = Icons.Default.Delete, contentDescription = "Delete Button")
-}
-
-data class SkillDetailPage(
-    val skillId: String,
-    val skillTitle: String,
-) : AikoPage {
-    override val routeKey: String = "skill-detail:$skillId"
-    override val titleSpec: PageTitleSpec = TextTitle(skillTitle)
-    override val leftAction: TopBarActionSpec =
-        TopBarActionSpec(icon = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back Button")
-    override val rightAction: TopBarActionSpec? = TopBarActionSpec(icon = Icons.Default.Delete, contentDescription = "Delete Button")
-}
-
-data class BuiltinToolGroupDetailPage(
-    val groupId: String,
-) : AikoPage {
-    override val routeKey: String = "builtin-tool-group:$groupId"
-    override val titleSpec: PageTitleSpec = ResTitle(
-        BuiltinToolGroups.find(groupId)?.titleRes
-            ?: R.string.ui_settings_tools
-    )
-    override val leftAction: TopBarActionSpec =
-        TopBarActionSpec(icon = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back Button")
-    override val rightAction: TopBarActionSpec? = null
-    override val titleMode: TitleBarMode = TitleBarMode.Collapsible
-}
-
-data object MarkdownScalePage : AikoPage {
-    override val routeKey: String = "markdown-scale"
-    override val titleSpec: PageTitleSpec = ResTitle(R.string.ui_settings_markdown_scale_title)
-    override val leftAction: TopBarActionSpec =
-        TopBarActionSpec(icon = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back Button")
-    override val rightAction: TopBarActionSpec? = null
-}
-
-data object ThemeStylesPage : AikoPage {
-    override val routeKey: String = "theme-styles"
+    override val routeKey: String = "aiko-dm:$botId:${initialPrompt?.hashCode() ?: 0}"
     override val titleSpec: PageTitleSpec = NoTitle
     override val leftAction: TopBarActionSpec? = null
     override val rightAction: TopBarActionSpec? = null
     override val showBlurLayer: Boolean = false
-}
-
-data object FloatingBallSettingsPage : AikoPage {
-    override val routeKey: String = "floating-ball-settings"
-    override val titleSpec: PageTitleSpec = ResTitle(R.string.ui_settings_general_floating_ball)
-    override val leftAction: TopBarActionSpec =
-        TopBarActionSpec(icon = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back Button")
-    override val rightAction: TopBarActionSpec? = null
-    override val titleMode: TitleBarMode = TitleBarMode.Collapsible
-}
-
-data class ViewerPage(
-    val content: ViewerContent,
-) : AikoPage {
-    override val routeKey: String = "viewer:${content.routeKey}"
-    override val titleSpec: PageTitleSpec = NoTitle
-    override val leftAction: TopBarActionSpec =
-        TopBarActionSpec(icon = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back Button")
-    override val rightAction: TopBarActionSpec? = null
-}
-
-data class VirtualDisplayPage(
-    val conversationId: String,
-) : AikoPage {
-    override val routeKey: String = "virtual-display:$conversationId"
-    override val titleSpec: PageTitleSpec = ResTitle(R.string.ui_home_menu_virtual_display)
-    override val leftAction: TopBarActionSpec =
-        TopBarActionSpec(icon = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back Button")
-    override val rightAction: TopBarActionSpec? = null
 }
 
 data object BotsHubPage : AikoPage {
@@ -392,30 +95,48 @@ data object TeachByDemoPage : AikoPage {
     override val showBlurLayer: Boolean = false
 }
 
-data object DuetHubPage : AikoPage {
-    override val routeKey: String = "duet-hub"
+data object AikoBriefPage : AikoPage {
+    override val routeKey: String = "aiko-brief"
     override val titleSpec: PageTitleSpec = NoTitle
     override val leftAction: TopBarActionSpec? = null
     override val rightAction: TopBarActionSpec? = null
     override val showBlurLayer: Boolean = false
 }
 
-data object AikoShellPage : AikoPage {
-    override val routeKey: String = "aiko-shell"
+data object AikoModelsPage : AikoPage {
+    override val routeKey: String = "aiko-models"
     override val titleSpec: PageTitleSpec = NoTitle
     override val leftAction: TopBarActionSpec? = null
     override val rightAction: TopBarActionSpec? = null
     override val showBlurLayer: Boolean = false
-    override val backEnabled: Boolean = false
 }
 
-data class GrokBotDmPage(
-    val botId: String,
-    val initialPrompt: String? = null,
+data object AikoEnginePage : AikoPage {
+    override val routeKey: String = "aiko-engine"
+    override val titleSpec: PageTitleSpec = NoTitle
+    override val leftAction: TopBarActionSpec? = null
+    override val rightAction: TopBarActionSpec? = null
+    override val showBlurLayer: Boolean = false
+}
+
+data class VirtualDisplayPage(
+    val conversationId: String,
 ) : AikoPage {
-    override val routeKey: String = "grok-dm:$botId:${initialPrompt?.hashCode() ?: 0}"
-    override val titleSpec: PageTitleSpec = NoTitle
-    override val leftAction: TopBarActionSpec? = null
+    override val routeKey: String = "virtual-display:$conversationId"
+    override val titleSpec: PageTitleSpec = ResTitle(R.string.ui_home_menu_virtual_display)
+    override val leftAction: TopBarActionSpec =
+        TopBarActionSpec(icon = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back Button")
     override val rightAction: TopBarActionSpec? = null
-    override val showBlurLayer: Boolean = false
+    override val showBlurLayer: Boolean = true
+}
+
+data class ViewerPage(
+    val content: ViewerContent,
+) : AikoPage {
+    override val routeKey: String = "viewer:${content.routeKey}"
+    override val titleSpec: PageTitleSpec = NoTitle
+    override val leftAction: TopBarActionSpec =
+        TopBarActionSpec(icon = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back Button")
+    override val rightAction: TopBarActionSpec? = null
+    override val showBlurLayer: Boolean = true
 }

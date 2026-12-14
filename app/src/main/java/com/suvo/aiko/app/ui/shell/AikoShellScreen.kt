@@ -19,12 +19,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.suvo.aiko.app.bots.AikoBotProfile
 import com.suvo.aiko.app.bots.AikoBotRepository
-import com.suvo.aiko.app.duet.DuetHermesRepository
-import com.suvo.aiko.app.safety.MuseSafetyRepository
+import com.suvo.aiko.app.brief.AikoMemoryRepository
+import com.suvo.aiko.app.safety.AikoSafetyRepository
 import com.suvo.aiko.app.ui.bots.AikoHomeChatPane
 import com.suvo.aiko.app.ui.bots.BotsHubContent
-import com.suvo.aiko.app.ui.duet.DuetHubContent
-import com.suvo.aiko.app.ui.safety.MuseSafetyContent
+import com.suvo.aiko.app.ui.brief.AikoBriefContent
+import com.suvo.aiko.app.ui.safety.AikoSafetyContent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -37,13 +37,12 @@ internal fun AikoShellScreen(
     onOpenVirtualDisplayPicker: (String) -> Unit,
     onOpenModelConfig: () -> Unit,
     onOpenAdvancedSettings: () -> Unit,
-    onLaunchHomeChat: () -> Unit,
 ) {
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) {
             AikoBotRepository.ensureLoaded()
-            DuetHermesRepository.ensureLoaded()
-            MuseSafetyRepository.ensureLoaded()
+            AikoMemoryRepository.ensureLoaded()
+            AikoSafetyRepository.ensureLoaded()
         }
     }
 
@@ -84,16 +83,16 @@ internal fun AikoShellScreen(
                         onOpenTeachByDemo = onOpenTeachByDemo,
                     )
 
-                    2 -> DuetHubContent()
+                    2 -> AikoBriefContent()
 
-                    else -> MuseSafetyContent(
+                    else -> AikoSafetyContent(
                         onOpenVirtualDisplay = { onOpenVirtualDisplayPicker(vdConvId) },
                         onOpenTeachByDemo = onOpenTeachByDemo,
                         onOpenModelConfig = onOpenModelConfig,
                         onOpenAdvancedSettings = onOpenAdvancedSettings,
                         onLaunchMouseTask = { taskPrompt ->
-                            MuseSafetyRepository.recordAudit(
-                                actor = "MouseStudio",
+                            AikoSafetyRepository.recordAudit(
+                                actor = "Aiko Studio",
                                 action = "VIRTUAL_DISPLAY_TASK",
                                 target = taskPrompt.take(56),
                                 verdict = "LAUNCHED",

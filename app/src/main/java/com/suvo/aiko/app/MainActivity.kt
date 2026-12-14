@@ -52,13 +52,16 @@ class MainActivity : AppCompatActivity() {
             .installPermissionLauncher(permissionLauncher)
         val startupAssistantUi = resolveStartupAssistantUi()
         val launchDecision = runBlocking {
-            val decision = AppLaunchDecision.resolve(startupAssistantUi)
             // WHY: load theme preference synchronously before first frame to avoid a dark-mode flash.
             ThemeController.load()
             // WHY: hydrate settings flows synchronously on cold start so first frame has true values.
             runCatching { XRepo.hydrateSettings() }
                 .onFailure { Logger.w("suvo_aiko_Main", "hydrate failed ${it.message}") }
-            decision
+            val languageTag = runCatching { XRepo.languageTag() }.getOrDefault("")
+            AppLaunchDecision.resolve(
+                startupAssistantUi = startupAssistantUi,
+                languageTag = languageTag,
+            )
         }
         applyLanguageTag(launchDecision.languageTag)
         // WHY: consume startup crash before setContent (after locale is applied) so early-crash reports still surface in the right language.

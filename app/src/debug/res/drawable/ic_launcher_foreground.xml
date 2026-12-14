@@ -4,7 +4,7 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Minimalist Aiko geometric 'A' + Grok-style orbital slash -->
+    <!-- Minimalist Aiko geometric 'A' + Aiko-style orbital slash -->
     <path
         android:pathData="M34,74 L54,30 L74,74"
         android:strokeWidth="6.5"
