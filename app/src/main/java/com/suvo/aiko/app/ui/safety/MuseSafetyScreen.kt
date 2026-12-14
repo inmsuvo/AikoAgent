@@ -306,7 +306,7 @@ internal fun MuseSafetyContent(
                     items(guardrails, key = { it.id }) { rule ->
                         GuardrailCard(
                             rule = rule,
-                            onToggle = { enabled -> MuseSafetyRepository.toggleGuardrail(rule.id, enabled) },
+                            onToggle = { _ -> MuseSafetyRepository.toggleGuardrail(rule.id) },
                         )
                     }
                 }

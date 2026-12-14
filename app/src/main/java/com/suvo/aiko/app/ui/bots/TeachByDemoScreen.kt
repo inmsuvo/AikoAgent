@@ -248,6 +248,27 @@ internal fun TeachByDemoScreen(
                 )
             }
         }
+            }
+
+            AikoFloatingTopBar(
+                modifier = Modifier.align(Alignment.TopCenter),
+                left = {
+                    AikoCircleIconButton(
+                        icon = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back",
+                        onClick = onBack,
+                    )
+                },
+                center = {
+                    Text(
+                        text = "Teach by Demo",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = AikoThemeTokens.colors.textPrimary,
+                    )
+                },
+            )
+        }
     }
 }
 
@@ -272,26 +293,6 @@ private fun DemoStepRow(step: DemoStep) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-        }
-    }
-            AikoFloatingTopBar(
-                modifier = Modifier.align(Alignment.TopCenter),
-                left = {
-                    AikoCircleIconButton(
-                        icon = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                        onClick = onBack,
-                    )
-                },
-                center = {
-                    Text(
-                        text = "Teach by Demo",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = AikoThemeTokens.colors.textPrimary,
-                    )
-                },
-            )
         }
     }
 }

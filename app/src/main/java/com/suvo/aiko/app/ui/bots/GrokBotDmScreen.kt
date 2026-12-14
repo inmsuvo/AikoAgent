@@ -597,7 +597,7 @@ private fun AikoChatWorkspace(
                         }
                     }
 
-                    val pending = uiState.pendingApproval
+                    val pending = uiState.pendingApproval as? ApprovalRequest.ToolExecution
                     if (pending != null) {
                         item(key = "inline_approval") {
                             InlineToolApprovalCard(
