@@ -31,6 +31,8 @@ import com.suvo.aiko.app.ui.nav.ThemeStylesPage
 import com.suvo.aiko.app.ui.nav.ViewerPage
 import com.suvo.aiko.app.ui.nav.BotsHubPage
 import com.suvo.aiko.app.ui.nav.GroupChatPage
+import com.suvo.aiko.app.ui.nav.AikoShellPage
+import com.suvo.aiko.app.ui.nav.GrokBotDmPage
 import com.suvo.aiko.app.ui.nav.DuetHubPage
 import com.suvo.aiko.app.ui.nav.TeachByDemoPage
 import com.suvo.aiko.app.ui.nav.VirtualDisplayPage
@@ -71,4 +73,6 @@ internal fun AikoPage.toTelemetryName(): String = when (this) {
     is GroupChatPage -> "GroupChatPage"
     TeachByDemoPage -> "TeachByDemoPage"
     DuetHubPage -> "DuetHubPage"
+    AikoShellPage -> "AikoShellPage"
+    is GrokBotDmPage -> "GrokBotDmPage"
 }

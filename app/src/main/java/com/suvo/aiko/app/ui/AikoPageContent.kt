@@ -35,10 +35,15 @@ import com.suvo.aiko.app.ui.nav.TakeoverRuleDetailPage
 import com.suvo.aiko.app.ui.nav.TextActionDetailPage
 import com.suvo.aiko.app.ui.nav.ViewerPage
 import com.suvo.aiko.app.ui.bots.BotsHubScreen
+import com.suvo.aiko.app.ui.bots.GrokBotDmScreen
 import com.suvo.aiko.app.ui.bots.GroupChatScreen
+import com.suvo.aiko.app.ui.nav.GrokBotDmPage
+import com.suvo.aiko.app.ui.shell.AikoGrokTheme
 import com.suvo.aiko.app.ui.bots.TeachByDemoScreen
 import com.suvo.aiko.app.ui.duet.DuetHubScreen
+import com.suvo.aiko.app.ui.nav.AikoShellPage
 import com.suvo.aiko.app.ui.nav.DuetHubPage
+import com.suvo.aiko.app.ui.shell.AikoShellScreen
 import com.suvo.aiko.app.ui.nav.BotsHubPage
 import com.suvo.aiko.app.ui.nav.GroupChatPage
 import com.suvo.aiko.app.ui.nav.TeachByDemoPage
@@ -248,18 +253,39 @@ fun AikoPageContent(
             onOpenTeachByDemo = { onPush(TeachByDemoPage) },
         )
 
-        is GroupChatPage -> GroupChatScreen(
-            groupId = page.groupId,
-            onBack = onPop,
-        )
+        is GroupChatPage -> AikoGrokTheme {
+            GroupChatScreen(
+                groupId = page.groupId,
+                onBack = onPop,
+            )
+        }
 
-        TeachByDemoPage -> TeachByDemoScreen(
-            onBack = onPop,
-            onRunPlaybookInHome = { onResetTo(HomePage) },
-        )
+        TeachByDemoPage -> AikoGrokTheme {
+            TeachByDemoScreen(
+                onBack = onPop,
+                onRunPlaybookInHome = { onPush(GrokBotDmPage("aiko_operator")) },
+            )
+        }
 
         DuetHubPage -> DuetHubScreen(
             onBack = onPop,
+        )
+
+        AikoShellPage -> AikoShellScreen(
+            activeConversationId = activeConversationId,
+            onOpenBotDm = { bot -> onPush(GrokBotDmPage(bot.id)) },
+            onOpenGroup = { groupId -> onPush(GroupChatPage(groupId)) },
+            onOpenTeachByDemo = { onPush(TeachByDemoPage) },
+            onOpenVirtualDisplayPicker = { convId -> onPush(VirtualDisplayPage(convId)) },
+            onOpenModelConfig = { onPush(SettingsProviderPickPage) },
+            onOpenAdvancedSettings = { onPush(SettingsHomePage) },
+            onLaunchHomeChat = { onPush(HomePage) },
+        )
+
+        is GrokBotDmPage -> GrokBotDmScreen(
+            botId = page.botId,
+            onBack = onPop,
+            onOpenVirtualDisplay = { onPush(VirtualDisplayPage(activeConversationId ?: "aiko_vd_session")) },
         )
     }
 }

@@ -1,5 +1,6 @@
 package com.suvo.aiko.app.ui.model
 
+import com.suvo.aiko.app.ui.nav.AikoShellPage
 import com.suvo.aiko.app.ui.nav.HomePage
 import com.suvo.aiko.app.ui.nav.StartupPage
 import com.suvo.aiko.app.ui.nav.AikoPage
@@ -22,11 +23,7 @@ data class AppLaunchDecision(
                 StartupAssistantUi.XiaoAi,
                 StartupAssistantUi.ChatOnly -> StartupPage
             }
-            val initialPage = if (onboardingCompleted) {
-                HomePage
-            } else {
-                startupPage
-            }
+            val initialPage: AikoPage = AikoShellPage
             return AppLaunchDecision(
                 initialPage = initialPage,
                 onboardingCompleted = onboardingCompleted,

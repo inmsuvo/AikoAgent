@@ -82,6 +82,7 @@ private enum class DuetTab(val label: String) {
 @Composable
 internal fun DuetHubScreen(
     onBack: () -> Unit,
+    embeddedInShell: Boolean = false,
 ) {
     LaunchedEffect(Unit) {
         DuetHermesRepository.ensureLoaded()
@@ -144,7 +145,9 @@ internal fun DuetHubScreen(
             ),
         )
     }
-    RegisterPageChrome(chrome)
+    if (!embeddedInShell) {
+        RegisterPageChrome(chrome)
+    }
 
     LazyColumn(
         modifier = Modifier

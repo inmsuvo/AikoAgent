@@ -401,3 +401,21 @@ data object DuetHubPage : AikoPage {
         TopBarActionSpec(icon = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back Button")
     override val rightAction: TopBarActionSpec? = null
 }
+
+data object AikoShellPage : AikoPage {
+    override val routeKey: String = "aiko-shell"
+    override val titleSpec: PageTitleSpec = TextTitle("Aiko")
+    override val leftAction: TopBarActionSpec? = null
+    override val rightAction: TopBarActionSpec? = null
+    override val backEnabled: Boolean = false
+}
+
+data class GrokBotDmPage(
+    val botId: String,
+) : AikoPage {
+    override val routeKey: String = "grok-dm:$botId"
+    override val titleSpec: PageTitleSpec = TextTitle("Aiko")
+    override val leftAction: TopBarActionSpec =
+        TopBarActionSpec(icon = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back Button")
+    override val rightAction: TopBarActionSpec? = null
+}

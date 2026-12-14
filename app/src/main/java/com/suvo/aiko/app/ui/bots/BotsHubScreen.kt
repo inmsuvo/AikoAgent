@@ -73,6 +73,7 @@ internal fun BotsHubScreen(
     onOpenBotDm: (AikoBotProfile) -> Unit,
     onOpenGroup: (String) -> Unit,
     onOpenTeachByDemo: () -> Unit,
+    embeddedInShell: Boolean = false,
 ) {
     LaunchedEffect(Unit) {
         AikoBotRepository.ensureLoaded()
@@ -125,7 +126,9 @@ internal fun BotsHubScreen(
             ),
         )
     }
-    RegisterPageChrome(chrome)
+    if (!embeddedInShell) {
+        RegisterPageChrome(chrome)
+    }
 
     val q = searchQuery.trim().lowercase()
     val filteredBots = remember(bots, q) {
