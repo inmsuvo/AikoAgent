@@ -21,6 +21,7 @@ import com.suvo.aiko.app.ui.nav.TakeoverRuleDetailPage
 import com.suvo.aiko.app.ui.nav.TextActionDetailPage
 import com.suvo.aiko.app.ui.nav.AikoPage
 import com.suvo.aiko.app.ui.nav.AikoSettingsGroup
+import com.suvo.aiko.app.ui.shell.AikoAppearanceScreen
 
 @Composable
 fun SettingsDetailPageContent(
@@ -83,7 +84,7 @@ fun SettingsDetailPageContent(
 
         AikoSettingsGroup.McpService -> McpServiceSettingsContent()
 
-        AikoSettingsGroup.Theme -> ThemeSettingsContent(onPush = onPush)
+        AikoSettingsGroup.Theme -> AikoAppearanceScreen(onBack = onBack)
 
         AikoSettingsGroup.GeneralSettings -> GeneralSettingsContent(onPush = onPush)
 

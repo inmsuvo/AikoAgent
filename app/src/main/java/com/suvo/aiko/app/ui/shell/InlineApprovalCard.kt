@@ -1,4 +1,4 @@
-package com.suvo.aiko.app.ui.home
+package com.suvo.aiko.app.ui.shell
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically

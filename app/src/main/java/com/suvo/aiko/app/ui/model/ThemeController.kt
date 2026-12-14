@@ -69,7 +69,9 @@ object ThemeController {
             prefs = ThemePrefs(
                 mode = ThemeMode.fromStorageKey(XRepo.themeMode()),
                 seedColor = XRepo.themeSeedColor().takeIf { it.isNotBlank() }?.toLongOrNull(16)
-                    ?.toInt(),
+                    ?.toInt()
+                    ?.let { if (it == 0xFFFABD00.toInt()) 0xFF3B82F6.toInt() else it }
+                    ?: 0xFF3B82F6.toInt(),
                 themeStyle = ThemeStyle.fromStorageKey(XRepo.themeStyle()),
             )
         }.onFailure {

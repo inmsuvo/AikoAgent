@@ -108,10 +108,12 @@ fun AikoPageContent(
 
         ProviderPickPage -> ProviderPickPageRoute(
             onPush = onPush,
+            onBack = onPop,
         )
 
         SettingsProviderPickPage -> SettingsProviderPickPageRoute(
             onPush = onPush,
+            onBack = onPop,
         )
 
         is ConfigurePage -> ConfigurePageRoute(
@@ -156,6 +158,7 @@ fun AikoPageContent(
 
         SettingsHomePage -> SettingsHomePageRoute(
             onPush = onPush,
+            onBack = onPop,
         )
 
         is SettingsDetailPage -> SettingsDetailPageRoute(
@@ -232,7 +235,7 @@ fun AikoPageContent(
 
         MarkdownScalePage -> MarkdownScalePageRoute()
 
-        ThemeStylesPage -> ThemeStylesPageRoute()
+        ThemeStylesPage -> ThemeStylesPageRoute(onBack = onPop)
 
         FloatingBallSettingsPage -> FloatingBallSettingsPageRoute()
 

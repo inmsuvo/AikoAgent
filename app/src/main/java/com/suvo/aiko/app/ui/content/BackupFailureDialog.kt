@@ -23,7 +23,7 @@ import com.suvo.aiko.uikit.dialog.AikoDialog
 import com.suvo.aiko.uikit.dialog.AikoDialogButton
 import com.suvo.aiko.uikit.infra.shape.G2FieldShape
 import com.suvo.aiko.app.R
-import com.suvo.aiko.app.ui.chat.helper.honestCopyToClipboard
+import com.suvo.aiko.app.ui.util.honestCopyToClipboard
 import com.suvo.aiko.app.ui.model.backup.BackupFailureState
 import com.suvo.aiko.app.ui.model.backup.BackupSheetKind
 import kotlinx.coroutines.launch

@@ -84,10 +84,15 @@ import com.suvo.aiko.app.bots.AikoBotRepository
 import com.suvo.aiko.app.bots.AikoGroupMessage
 import com.suvo.aiko.app.duet.DuetHermesRepository
 import com.suvo.aiko.app.safety.MuseSafetyRepository
-import com.suvo.aiko.app.ui.home.InlineToolApprovalCard
+import com.suvo.aiko.app.ui.shell.InlineToolApprovalCard
 import com.suvo.aiko.app.ui.model.ThemeController
 import com.suvo.aiko.app.ui.model.ThemeMode
-import com.suvo.aiko.app.ui.shell.AikoAdaptiveSurface
+import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.suvo.aiko.app.ui.shell.AikoChromeSurface
+import com.suvo.aiko.app.ui.shell.AikoHairlineDivider
+import com.suvo.aiko.app.ui.shell.AikoLightPill
 import com.suvo.aiko.app.ui.shell.AikoAppearanceSwitcher
 import com.suvo.aiko.app.ui.shell.AikoCircleIconButton
 import com.suvo.aiko.app.ui.shell.AikoFloatingTopBar
@@ -103,7 +108,6 @@ import com.suvo.aiko.uikit.infra.shape.G2BubbleShape
 import com.suvo.aiko.uikit.infra.shape.G2CapsuleShape
 import com.suvo.aiko.uikit.infra.shape.G2CardShape
 import com.suvo.aiko.uikit.motion.springSquish
-import com.suvo.aiko.uikit.screen.AikoLocalBackdropContainer
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -355,29 +359,21 @@ internal fun GrokBotDmScreen(
     }
 
     AikoTheme {
-        AikoLocalBackdropContainer(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(AikoThemeTokens.colors.canvas),
-        ) { backdropMod ->
-            AikoChatWorkspace(
-                viewModel = viewModel,
-                isHomeTab = false,
-                backdropModifier = backdropMod,
-                onLeftButton = onBack,
-                onOpenVirtualDisplay = onOpenVirtualDisplay,
-                onOpenGroups = null,
-                onOpenBrief = null,
-                onOpenTeachByDemo = null,
-                bottomExtraPadding = 0.dp,
-            )
-        }
+        AikoChatWorkspace(
+            viewModel = viewModel,
+            isHomeTab = false,
+            onLeftButton = onBack,
+            onOpenVirtualDisplay = onOpenVirtualDisplay,
+            onOpenGroups = null,
+            onOpenBrief = null,
+            onOpenTeachByDemo = null,
+            bottomExtraPadding = 0.dp,
+        )
     }
 }
 
 @Composable
 internal fun AikoHomeChatPane(
-    backdropModifier: Modifier,
     onOpenVirtualDisplay: () -> Unit,
     onOpenGroupsTab: () -> Unit,
     onOpenBriefTab: () -> Unit,
@@ -393,7 +389,6 @@ internal fun AikoHomeChatPane(
     AikoChatWorkspace(
         viewModel = viewModel,
         isHomeTab = true,
-        backdropModifier = backdropModifier,
         onLeftButton = onOpenStudioTab,
         onOpenVirtualDisplay = onOpenVirtualDisplay,
         onOpenGroups = onOpenGroupsTab,
@@ -408,7 +403,6 @@ internal fun AikoHomeChatPane(
 private fun AikoChatWorkspace(
     viewModel: GrokBotDmViewModel,
     isHomeTab: Boolean,
-    backdropModifier: Modifier,
     onLeftButton: () -> Unit,
     onOpenVirtualDisplay: () -> Unit,
     onOpenGroups: (() -> Unit)?,
@@ -431,81 +425,144 @@ private fun AikoChatWorkspace(
         }
     }
 
-    Box(
+    // Real Column layout: TopBar -> weight(1f) Content -> Composer. Zero overlaps on any screen or keyboard state!
+    Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.canvas),
+            .background(colors.canvas)
+            .imePadding()
+            .then(if (isHomeTab) Modifier else Modifier.navigationBarsPadding()),
     ) {
-        // Layer 1: Scrolling content recorded into LocalScreenBackdrop for real Liquid Glass refraction
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .then(backdropModifier),
-        ) {
-            if (uiState.messages.isEmpty() && !uiState.isRunning) {
-                // Hero Empty State combining 83641.jpg (Claude minimal hero) + 83640.jpg (Grok stacked quick-action chips)
-                Column(
+        AikoFloatingTopBar(
+            left = {
+                AikoCircleIconButton(
+                    icon = if (isHomeTab) Icons.Rounded.Menu else Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = if (isHomeTab) "Studio & Settings" else "Back",
+                    onClick = onLeftButton,
+                )
+            },
+            center = {
+                val interactionSource = remember { MutableInteractionSource() }
+                Row(
                     modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .padding(top = 84.dp, bottom = 148.dp + bottomExtraPadding),
-                    verticalArrangement = Arrangement.SpaceBetween,
+                        .springSquish(interactionSource = interactionSource, targetScale = 0.94f)
+                        .clip(G2CapsuleShape())
+                        .clickable(
+                            interactionSource = interactionSource,
+                            indication = null,
+                            onClick = { showBotAndStyleSheet = true },
+                        )
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
-                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = bot?.name ?: "Aiko",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Icon(
+                        imageVector = Icons.Rounded.KeyboardArrowDown,
+                        contentDescription = "Switch Bot or Style",
+                        tint = colors.textSecondary,
+                        modifier = Modifier.size(17.dp),
+                    )
+                }
+            },
+            right = {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    AikoCircleIconButton(
+                        icon = if (colors.isDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                        contentDescription = "Toggle Day / Night",
+                        onClick = {
+                            scope.launch {
+                                ThemeController.setMode(
+                                    if (colors.isDark) ThemeMode.Light else ThemeMode.Dark,
+                                )
+                            }
+                        },
+                    )
+                    AikoCircleIconButton(
+                        icon = if (uiState.messages.isNotEmpty()) Icons.Rounded.DeleteOutline else Icons.Rounded.MoreHoriz,
+                        contentDescription = if (uiState.messages.isNotEmpty()) "Clear Chat" else "Bot & Style Options",
+                        onClick = {
+                            if (uiState.messages.isNotEmpty()) viewModel.clearChat()
+                            else showBotAndStyleSheet = true
+                        },
+                    )
+                }
+            },
+        )
 
+        if (uiState.messages.isEmpty() && !uiState.isRunning) {
+            // Scrollable Hero + Stacked Quick-Action Chips so nothing ever overlaps even with keyboard open
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                item(key = "hero_header") {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 24.dp),
+                            .padding(top = 28.dp, bottom = 28.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         AikoOrbitalMark(
-                            size = 46.dp,
+                            size = 38.dp,
                             tint = colors.textPrimary,
                             accent = colors.accent,
                         )
                         Text(
                             text = if (isHomeTab) greetingForTimeOfDay() else (bot?.name ?: "Aiko"),
-                            style = MaterialTheme.typography.headlineMedium.copy(
+                            style = MaterialTheme.typography.headlineSmall.copy(
                                 fontFamily = FontFamily.Serif,
                                 fontWeight = FontWeight.Medium,
-                                letterSpacing = (-0.4).sp,
+                                letterSpacing = (-0.3).sp,
                             ),
                             color = colors.textPrimary,
                         )
                         val modeTag = if (colors.isDark) "Night" else "Day"
-                        AikoAdaptiveSurface(
+                        AikoLightPill(
                             shape = G2CapsuleShape(),
-                            glassStyle = LiquidGlassPresets.Button,
                             onClick = { showBotAndStyleSheet = true },
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 Text(
                                     text = "${colors.style.label} · $modeTag",
-                                    style = MaterialTheme.typography.labelMedium,
+                                    style = MaterialTheme.typography.labelSmall,
                                     color = colors.textSecondary,
                                 )
                                 Text(
                                     text = "Switch",
-                                    style = MaterialTheme.typography.labelMedium,
+                                    style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.SemiBold,
                                     color = colors.textPrimary,
                                 )
                             }
                         }
                     }
+                }
 
-                    // Stacked left-aligned quick-action chips (83640.jpg style)
+                item(key = "hero_chips") {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 18.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                            .padding(bottom = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                         horizontalAlignment = Alignment.Start,
                     ) {
                         AikoQuickActionChip(
@@ -537,161 +594,82 @@ private fun AikoChatWorkspace(
                         }
                     }
                 }
-            } else {
-                // Active Chat Thread (83642.jpg ultra-clean editorial layout)
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
-                    contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
-                        top = 92.dp,
-                        bottom = 164.dp + bottomExtraPadding,
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    items(uiState.messages, key = { it.id }) { msg ->
-                        AikoChatMessageRow(msg = msg)
-                    }
+            }
+        } else {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                items(uiState.messages, key = { it.id }) { msg ->
+                    AikoChatMessageRow(msg = msg)
+                }
 
-                    if (uiState.activeToolLabel.isNotBlank()) {
-                        item(key = "active_tool_chip") {
-                            AikoPhoneUseToolPill(
-                                label = uiState.activeToolLabel,
-                                onClick = onOpenVirtualDisplay,
-                            )
-                        }
+                if (uiState.activeToolLabel.isNotBlank()) {
+                    item(key = "active_tool_chip") {
+                        AikoPhoneUseToolPill(
+                            label = uiState.activeToolLabel,
+                            onClick = onOpenVirtualDisplay,
+                        )
                     }
+                }
 
-                    if (uiState.isRunning) {
-                        item(key = "streaming_status") {
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                if (uiState.isRunning) {
+                    item(key = "streaming_status") {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(14.dp),
-                                        strokeWidth = 2.dp,
-                                        color = colors.accent,
-                                    )
-                                    Text(
-                                        text = uiState.statusLabel.ifBlank { "Thinking…" },
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = colors.textSecondary,
-                                    )
-                                }
-                                if (uiState.partialText.isNotBlank()) {
-                                    Text(
-                                        text = uiState.partialText,
-                                        style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 24.sp),
-                                        color = colors.textPrimary,
-                                    )
-                                }
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(13.dp),
+                                    strokeWidth = 2.dp,
+                                    color = colors.accent,
+                                )
+                                Text(
+                                    text = uiState.statusLabel.ifBlank { "Thinking…" },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.textSecondary,
+                                )
+                            }
+                            if (uiState.partialText.isNotBlank()) {
+                                Text(
+                                    text = uiState.partialText,
+                                    style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
+                                    color = colors.textPrimary,
+                                )
                             }
                         }
                     }
+                }
 
-                    val pending = uiState.pendingApproval as? ApprovalRequest.ToolExecution
-                    if (pending != null) {
-                        item(key = "inline_approval") {
-                            InlineToolApprovalCard(
-                                request = pending,
-                                onAllow = { viewModel.resolveApproval(ApprovalDecision.Allow) },
-                                onDeny = { viewModel.resolveApproval(ApprovalDecision.Deny) },
-                            )
-                        }
+                val pending = uiState.pendingApproval as? ApprovalRequest.ToolExecution
+                if (pending != null) {
+                    item(key = "inline_approval") {
+                        InlineToolApprovalCard(
+                            request = pending,
+                            onAllow = { viewModel.resolveApproval(ApprovalDecision.Allow) },
+                            onDeny = { viewModel.resolveApproval(ApprovalDecision.Deny) },
+                        )
                     }
                 }
             }
         }
 
-        // Layer 2: Floating Circular Top Bar (83642.jpg + 83641.jpg + 83640.jpg fusion)
-        AikoFloatingTopBar(
-            modifier = Modifier.align(Alignment.TopCenter),
-            left = {
-                AikoCircleIconButton(
-                    icon = if (isHomeTab) Icons.Rounded.Menu else Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = if (isHomeTab) "Studio & Settings" else "Back",
-                    onClick = onLeftButton,
-                )
-            },
-            center = {
-                // Center model/bot switcher like 83642.jpg ("OpenAI v")
-                val interactionSource = remember { MutableInteractionSource() }
-                Row(
-                    modifier = Modifier
-                        .springSquish(interactionSource = interactionSource, targetScale = 0.94f)
-                        .clip(G2CapsuleShape())
-                        .clickable(
-                            interactionSource = interactionSource,
-                            indication = null,
-                            onClick = { showBotAndStyleSheet = true },
-                        )
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(
-                        text = bot?.name ?: "Aiko",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colors.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Icon(
-                        imageVector = Icons.Rounded.KeyboardArrowDown,
-                        contentDescription = "Switch Bot or Style",
-                        tint = colors.textSecondary,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            },
-            right = {
-                // Right joined/circular action buttons (83641.jpg + 83642.jpg style)
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    AikoCircleIconButton(
-                        icon = if (colors.isDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
-                        contentDescription = "Toggle Day / Night",
-                        onClick = {
-                            scope.launch {
-                                ThemeController.setMode(
-                                    if (colors.isDark) ThemeMode.Light else ThemeMode.Dark,
-                                )
-                            }
-                        },
-                    )
-                    AikoCircleIconButton(
-                        icon = if (uiState.messages.isNotEmpty()) Icons.Rounded.DeleteOutline else Icons.Rounded.MoreHoriz,
-                        contentDescription = if (uiState.messages.isNotEmpty()) "Clear Chat" else "Bot & Style Options",
-                        onClick = {
-                            if (uiState.messages.isNotEmpty()) viewModel.clearChat()
-                            else showBotAndStyleSheet = true
-                        },
-                    )
-                }
-            },
-        )
-
-        // Layer 3: Floating 2-Row Grok + Liquid Glass Composer (83640.jpg + 83642.jpg)
+        // Compact 2-Row Composer cleanly anchored below content (never overlaps dock or messages!)
         Box(
             modifier = Modifier
-                .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .imePadding()
-                .then(if (isHomeTab) Modifier.padding(bottom = bottomExtraPadding) else Modifier.navigationBarsPadding())
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
         ) {
             AikoTwoRowComposer(
+                backdrop = null,
                 text = uiState.inputText,
                 onTextChange = viewModel::updateInput,
                 botLabel = bot?.handle ?: "@aiko",
@@ -715,76 +693,74 @@ private fun AikoChatWorkspace(
                     .fillMaxWidth()
                     .navigationBarsPadding()
                     .padding(horizontal = 18.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 AikoAppearanceSwitcher()
 
+                AikoHairlineDivider()
+
                 Text(
                     text = "Active Aiko Bot",
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = colors.textPrimary,
+                    color = colors.textSecondary,
                 )
 
                 bots.forEach { candidate ->
                     val isSelected = candidate.id == bot?.id
-                    AikoAdaptiveSurface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = G2CardShape(18.dp),
-                        containerColor = if (isSelected) colors.accentContainer else colors.surfaceElevated,
-                        onClick = {
-                            viewModel.switchBot(candidate.id)
-                            showBotAndStyleSheet = false
-                        },
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(G2CardShape(12.dp))
+                            .background(if (isSelected) colors.accentContainer else Color.Transparent)
+                            .clickable {
+                                viewModel.switchBot(candidate.id)
+                                showBotAndStyleSheet = false
+                            }
+                            .padding(horizontal = 10.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Row(
+                        Box(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                .size(30.dp)
+                                .clip(CircleShape)
+                                .background(Color(candidate.accentHex).copy(alpha = 0.22f)),
+                            contentAlignment = Alignment.Center,
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(candidate.accentHex).copy(alpha = 0.22f)),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = candidate.name.take(1).uppercase(),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(candidate.accentHex),
-                                )
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "${candidate.name}  ${candidate.handle}",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = colors.textPrimary,
-                                )
-                                Text(
-                                    text = candidate.tagline,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.textSecondary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            if (isSelected) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Check,
-                                    contentDescription = "Selected",
-                                    tint = colors.accent,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
+                            Text(
+                                text = candidate.name.take(1).uppercase(),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(candidate.accentHex),
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "${candidate.name}  ${candidate.handle}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.textPrimary,
+                            )
+                            Text(
+                                text = candidate.tagline,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        if (isSelected) {
+                            Icon(
+                                imageVector = Icons.Rounded.Check,
+                                contentDescription = "Selected",
+                                tint = colors.accent,
+                                modifier = Modifier.size(16.dp),
+                            )
                         }
                     }
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(6.dp))
             }
         }
     }
@@ -792,6 +768,7 @@ private fun AikoChatWorkspace(
 
 @Composable
 private fun AikoTwoRowComposer(
+    backdrop: Backdrop?,
     text: String,
     onTextChange: (String) -> Unit,
     botLabel: String,
@@ -802,9 +779,10 @@ private fun AikoTwoRowComposer(
     onStop: () -> Unit,
 ) {
     val colors = AikoThemeTokens.colors
-    AikoAdaptiveSurface(
+    AikoChromeSurface(
         modifier = Modifier.fillMaxWidth(),
         shape = G2CardShape(26.dp),
+        backdrop = backdrop,
         glassStyle = LiquidGlassPresets.ComposerBar,
     ) {
         Column(
@@ -964,10 +942,10 @@ private fun AikoPhoneUseToolPill(
     onClick: () -> Unit,
 ) {
     val colors = AikoThemeTokens.colors
-    AikoAdaptiveSurface(
+    AikoLightPill(
         modifier = Modifier.fillMaxWidth(),
         shape = G2CapsuleShape(),
-        glassStyle = LiquidGlassPresets.Button,
+        containerColor = colors.surfaceSubtle,
         onClick = onClick,
     ) {
         Row(

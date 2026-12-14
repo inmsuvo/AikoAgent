@@ -10,7 +10,7 @@ import com.suvo.aiko.app.ui.content.OnboardingPreferencesContent
 import com.suvo.aiko.app.ui.model.OnboardingPreferencesEffect
 import com.suvo.aiko.app.ui.model.OnboardingPreferencesIntent
 import com.suvo.aiko.app.ui.model.OnboardingPreferencesViewModel
-import com.suvo.aiko.app.ui.nav.HomePage
+import com.suvo.aiko.app.ui.nav.AikoShellPage
 import com.suvo.aiko.app.ui.nav.AikoPage
 
 @Composable
@@ -31,7 +31,7 @@ internal fun OnboardingPreferencesRoute(
                     AikoToast.show(effect.messageRes)
                 }
 
-                OnboardingPreferencesEffect.NavigateToHome -> onResetTo(HomePage)
+                OnboardingPreferencesEffect.NavigateToHome -> onResetTo(AikoShellPage)
             }
         }
     }

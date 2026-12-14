@@ -2,24 +2,26 @@ package com.suvo.aiko.app.ui.route
 
 import androidx.compose.runtime.Composable
 import com.suvo.aiko.app.R
-import com.suvo.aiko.app.ui.content.SettingsHomePageContent
+import com.suvo.aiko.app.ui.nav.AikoPage
+import com.suvo.aiko.app.ui.nav.AikoSettingsGroup
 import com.suvo.aiko.app.ui.nav.PageTitleSpec
 import com.suvo.aiko.app.ui.nav.ResTitle
 import com.suvo.aiko.app.ui.nav.SettingsDetailPage
-import com.suvo.aiko.app.ui.nav.AikoPage
-import com.suvo.aiko.app.ui.nav.AikoSettingsGroup
+import com.suvo.aiko.app.ui.shell.AikoSettingsScreen
 
 @Composable
 internal fun SettingsHomePageRoute(
     onPush: (AikoPage) -> Unit,
+    onBack: () -> Unit = {},
 ) {
-    SettingsHomePageContent(
+    AikoSettingsScreen(
+        onBack = onBack,
         onOpenGroup = { group ->
             onPush(
                 SettingsDetailPage(
                     group = group,
                     explicitTitleSpec = settingsDetailTitleSpec(group),
-                )
+                ),
             )
         },
     )

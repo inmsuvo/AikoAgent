@@ -28,7 +28,7 @@ import com.suvo.aiko.uikit.infra.component.SettingsListPageContent
 import com.suvo.aiko.uikit.infra.nav.pageViewModel
 import com.suvo.aiko.api.McpServiceStatus
 import com.suvo.aiko.app.R
-import com.suvo.aiko.app.ui.chat.helper.honestCopyToClipboard
+import com.suvo.aiko.app.ui.util.honestCopyToClipboard
 import com.suvo.aiko.app.ui.settings.form.SettingControlledExpandableTextItem
 import com.suvo.aiko.app.ui.settings.form.rememberEditableDetailFieldController
 import com.suvo.aiko.app.ui.model.McpServiceSettingsIntent

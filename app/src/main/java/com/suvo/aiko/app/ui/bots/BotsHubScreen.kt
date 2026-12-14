@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -168,9 +169,10 @@ internal fun BotsHubScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
+                .statusBarsPadding()
                 .then(if (embeddedInShell) Modifier else Modifier.navigationBarsPadding()),
             contentPadding = PaddingValues(
-                top = 84.dp,
+                top = 60.dp,
             bottom = 24.dp,
             start = 16.dp,
             end = 16.dp,

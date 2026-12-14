@@ -6,7 +6,7 @@ import androidx.compose.ui.graphics.Color
 object AikoGrokPalette {
     val Canvas: Color @Composable get() = AikoThemeTokens.colors.canvas
     val Surface: Color @Composable get() = AikoThemeTokens.colors.surface
-    val SurfaceElevated: Color @Composable get() = AikoThemeTokens.colors.surfaceElevated
+    val SurfaceElevated: Color @Composable get() = AikoThemeTokens.colors.surfaceSubtle
     val SurfaceHigh: Color @Composable get() = AikoThemeTokens.colors.surfacePill
     val Border: Color @Composable get() = AikoThemeTokens.colors.border
     val TextPrimary: Color @Composable get() = AikoThemeTokens.colors.textPrimary

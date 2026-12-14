@@ -28,7 +28,7 @@ import com.suvo.aiko.uikit.infra.component.SettingToggleItem
 import com.suvo.aiko.uikit.infra.component.SettingsConnectedGroup
 import com.suvo.aiko.uikit.infra.nav.pageViewModel
 import com.suvo.aiko.app.R
-import com.suvo.aiko.app.ui.chat.composable.text.ToolResultText
+import com.suvo.aiko.app.ui.util.ToolResultText
 import com.suvo.aiko.app.ui.model.CustomPyToolDeleteConfirmationState
 import com.suvo.aiko.app.ui.model.CustomPyToolInlineError
 import com.suvo.aiko.app.ui.model.CustomPyToolSaveProgress

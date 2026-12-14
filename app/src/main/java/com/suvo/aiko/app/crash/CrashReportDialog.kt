@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.sp
 import com.suvo.aiko.uikit.dialog.AikoDialog
 import com.suvo.aiko.uikit.dialog.AikoDialogButton
 import com.suvo.aiko.app.R
-import com.suvo.aiko.app.ui.chat.helper.honestCopyToClipboard
+import com.suvo.aiko.app.ui.util.honestCopyToClipboard
 import kotlinx.coroutines.launch
 
 @Composable

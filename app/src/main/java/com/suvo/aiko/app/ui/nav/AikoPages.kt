@@ -66,18 +66,18 @@ data object OnboardingThemePage : AikoPage {
 
 data object ProviderPickPage : AikoPage {
     override val routeKey: String = "provider-pick"
-    override val titleSpec: PageTitleSpec = ResTitle(R.string.ui_onboard_provider_pick_title)
-    override val leftAction: TopBarActionSpec =
-        TopBarActionSpec(icon = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back Button")
+    override val titleSpec: PageTitleSpec = NoTitle
+    override val leftAction: TopBarActionSpec? = null
     override val rightAction: TopBarActionSpec? = null
+    override val showBlurLayer: Boolean = false
 }
 
 data object SettingsProviderPickPage : AikoPage {
     override val routeKey: String = "settings-provider-pick"
-    override val titleSpec: PageTitleSpec = ResTitle(R.string.ui_onboard_provider_pick_title)
-    override val leftAction: TopBarActionSpec =
-        TopBarActionSpec(icon = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back Button")
+    override val titleSpec: PageTitleSpec = NoTitle
+    override val leftAction: TopBarActionSpec? = null
     override val rightAction: TopBarActionSpec? = null
+    override val showBlurLayer: Boolean = false
 }
 
 data class ConfigurePage(
@@ -144,11 +144,10 @@ data object ConversationHistoryPage : AikoPage {
 
 data object SettingsHomePage : AikoPage {
     override val routeKey: String = "settings-home"
-    override val titleSpec: PageTitleSpec = ResTitle(R.string.ui_settings_title)
-    override val leftAction: TopBarActionSpec =
-        TopBarActionSpec(icon = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back Button")
+    override val titleSpec: PageTitleSpec = NoTitle
+    override val leftAction: TopBarActionSpec? = null
     override val rightAction: TopBarActionSpec? = null
-    override val titleMode: TitleBarMode = TitleBarMode.Collapsible
+    override val showBlurLayer: Boolean = false
 }
 
 data class SettingsDetailPage(
@@ -332,11 +331,10 @@ data object MarkdownScalePage : AikoPage {
 
 data object ThemeStylesPage : AikoPage {
     override val routeKey: String = "theme-styles"
-    override val titleSpec: PageTitleSpec = ResTitle(R.string.ui_settings_theme_style_title)
-    override val leftAction: TopBarActionSpec =
-        TopBarActionSpec(icon = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back Button")
+    override val titleSpec: PageTitleSpec = NoTitle
+    override val leftAction: TopBarActionSpec? = null
     override val rightAction: TopBarActionSpec? = null
-    override val titleMode: TitleBarMode = TitleBarMode.Collapsible
+    override val showBlurLayer: Boolean = false
 }
 
 data object FloatingBallSettingsPage : AikoPage {

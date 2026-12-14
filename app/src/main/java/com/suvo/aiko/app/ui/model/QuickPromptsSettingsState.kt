@@ -6,8 +6,6 @@ import com.suvo.aiko.logging.Logger
 import com.suvo.aiko.uikit.base.ComposeMVIViewModel
 import com.suvo.aiko.api.util.runCatchingCancellable
 import com.suvo.aiko.app.R
-import com.suvo.aiko.app.ui.home.composer.suggestion.BuiltinSlashCommand
-import com.suvo.aiko.app.ui.home.composer.suggestion.SlashCategory
 import com.suvo.aiko.app.ui.settings.form.buildFormSpec
 import com.suvo.aiko.repo.RuntimeQuickPrompt
 import com.suvo.aiko.repo.XRepo
@@ -410,10 +408,9 @@ class QuickPromptsSettingsViewModel :
     companion object {
         private const val LOG_TAG = "suvo_aiko_QuickPromptsSettings"
         val settingsChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
-        val RESERVED_TRIGGER_NAMES: Set<String> = (
-            BuiltinSlashCommand.ALL.map { it.id.lowercase() } +
-            SlashCategory.entries.map { it.prefix.lowercase() }
-        ).toSet()
+        val RESERVED_TRIGGER_NAMES: Set<String> = setOf(
+            "cmd", "skill", "prompt", "clear", "new", "help", "compact", "reset",
+        )
     }
 }
 

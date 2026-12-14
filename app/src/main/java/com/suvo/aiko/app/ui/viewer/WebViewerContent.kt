@@ -45,7 +45,7 @@ import com.suvo.aiko.app.ui.PageBackHandler
 import com.suvo.aiko.app.ui.PageChromeContribution
 import com.suvo.aiko.app.ui.PageChromeMenuItem
 import com.suvo.aiko.app.ui.RegisterPageChrome
-import com.suvo.aiko.app.ui.chat.helper.honestCopyToClipboard
+import com.suvo.aiko.app.ui.util.honestCopyToClipboard
 import com.suvo.aiko.app.ui.nav.NoTitle
 import com.suvo.aiko.app.ui.nav.TextTitle
 import com.suvo.aiko.app.ui.nav.TopBarActionSpec

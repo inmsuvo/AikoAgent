@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -61,7 +62,7 @@ import androidx.compose.foundation.layout.Box
 import com.suvo.aiko.app.ui.shell.AikoCircleIconButton
 import com.suvo.aiko.app.ui.shell.AikoFloatingTopBar
 import com.suvo.aiko.app.ui.shell.AikoThemeTokens
-import com.suvo.aiko.uikit.screen.AikoLocalBackdropContainer
+
 
 @Composable
 internal fun TeachByDemoScreen(
@@ -98,19 +99,18 @@ internal fun TeachByDemoScreen(
     }
     // Custom AikoFloatingTopBar handles header
 
-    AikoLocalBackdropContainer(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(AikoThemeTokens.colors.canvas),
-    ) { backdropMod ->
-        Box(modifier = Modifier.fillMaxSize()) {
+    ) {
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(backdropMod)
+                    .statusBarsPadding()
                     .navigationBarsPadding(),
                 contentPadding = PaddingValues(
-                    top = 84.dp,
+                    top = 60.dp,
             bottom = 24.dp,
             start = 16.dp,
             end = 16.dp,
@@ -295,7 +295,6 @@ private fun DemoStepRow(step: DemoStep) {
             }
         }
     }
-}
 
 @Composable
 private fun SavedDemoCard(

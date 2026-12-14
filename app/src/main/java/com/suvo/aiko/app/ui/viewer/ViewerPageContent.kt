@@ -66,7 +66,7 @@ import com.suvo.aiko.app.ui.PageBackHandler
 import com.suvo.aiko.app.ui.PageChromeContribution
 import com.suvo.aiko.app.ui.PageChromeMenuItem
 import com.suvo.aiko.app.ui.RegisterPageChrome
-import com.suvo.aiko.app.ui.chat.helper.honestCopyToClipboard
+import com.suvo.aiko.app.ui.util.honestCopyToClipboard
 import com.suvo.aiko.app.ui.helper.PathBitmapState
 import com.suvo.aiko.app.ui.helper.rememberPathBitmapState
 import com.suvo.aiko.app.ui.model.ToolPresentation

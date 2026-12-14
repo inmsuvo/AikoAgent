@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -51,7 +52,7 @@ import com.suvo.aiko.app.bots.GroupStreamingBubble
 import com.suvo.aiko.app.ui.PageChromeContribution
 import com.suvo.aiko.app.ui.PageChromeMenuItem
 import com.suvo.aiko.app.ui.RegisterPageChrome
-import com.suvo.aiko.app.ui.home.InlineToolApprovalCard
+import com.suvo.aiko.app.ui.shell.InlineToolApprovalCard
 import com.suvo.aiko.app.ui.nav.TopBarActionSpec
 import com.suvo.aiko.uikit.infra.nav.pageViewModel
 import com.suvo.aiko.uikit.screen.TopBarLoad
@@ -60,7 +61,7 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import com.suvo.aiko.app.ui.shell.AikoCircleIconButton
 import com.suvo.aiko.app.ui.shell.AikoFloatingTopBar
 import com.suvo.aiko.app.ui.shell.AikoThemeTokens
-import com.suvo.aiko.uikit.screen.AikoLocalBackdropContainer
+
 
 @Composable
 internal fun GroupChatScreen(
@@ -109,16 +110,15 @@ internal fun GroupChatScreen(
     }
     // Custom AikoFloatingTopBar handles header
 
-    AikoLocalBackdropContainer(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(AikoThemeTokens.colors.canvas),
-    ) { backdropMod ->
-        Box(modifier = Modifier.fillMaxSize()) {
+    ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(backdropMod)
+                    .statusBarsPadding()
                     .navigationBarsPadding()
                     .imePadding(),
             ) {
@@ -129,7 +129,7 @@ internal fun GroupChatScreen(
                 .fillMaxWidth()
                 .weight(1f),
             contentPadding = PaddingValues(
-                top = 84.dp,
+                top = 60.dp,
                 bottom = 12.dp,
                 start = 14.dp,
                 end = 14.dp,
@@ -311,7 +311,6 @@ private fun GroupMessageBubble(msg: AikoGroupMessage) {
             )
         }
     }
-}
 
 @Composable
 private fun StreamingBotBubble(streaming: GroupStreamingBubble) {

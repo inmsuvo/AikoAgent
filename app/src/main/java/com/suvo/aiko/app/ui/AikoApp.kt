@@ -69,12 +69,11 @@ import com.suvo.aiko.app.crash.CrashRecorder
 import com.suvo.aiko.app.telemetry.toTelemetryName
 import com.suvo.aiko.app.crash.CrashReport
 import com.suvo.aiko.app.crash.CrashReportDialog
-import com.suvo.aiko.app.ui.chat.composable.text.LocalMarkdownScale
+import com.suvo.aiko.app.ui.util.LocalMarkdownScale
 import com.suvo.aiko.app.ui.helper.AikoToast
 import com.suvo.aiko.app.ui.model.AppLaunchDecision
 import com.suvo.aiko.app.ui.model.StartupAssistantUi
 import com.suvo.aiko.app.ui.model.ThemeController
-import com.suvo.aiko.app.ui.model.home.HomeChatViewModel
 import com.suvo.aiko.app.ui.nav.HomePage
 import com.suvo.aiko.app.ui.nav.NoTitle
 import com.suvo.aiko.app.ui.nav.PageTitleSpec
@@ -146,7 +145,7 @@ fun AikoApp(
     val currentPage = currentEntry.page
     val webBackdropGate = remember { WebBackdropGate() }
     val showingWeb = (currentPage as? ViewerPage)?.content is ViewerContent.Web
-    val recordContentBackdrop = !showingWeb && webBackdropGate.activeCount == 0
+    val recordContentBackdrop = !showingWeb && currentPage.showBlurLayer && webBackdropGate.activeCount == 0
     val currentChrome = pageChromeHost.stateFor(currentEntry.id)
     val isChromeMenuOpen = chromeMenuExpanded && currentChrome.menuItems.isNotEmpty()
     val currentLeftAction = currentChrome.leftAction ?: currentPage.leftAction
@@ -244,13 +243,6 @@ fun AikoApp(
     }
 
     suspend fun deleteActiveConversation(id: String) {
-        val homeEntry = controller.stack.lastOrNull { entry -> entry.page == HomePage }
-            ?: error("Home entry is required before deleting the active conversation.")
-        val homeViewModel = ViewModelProvider(homeEntry)[
-            HomeChatViewModel::class.java.name,
-            HomeChatViewModel::class.java,
-        ]
-        homeViewModel.deleteConversationNow(id)
         if (activeConversationId == id) {
             activeConversationId = null
         }
