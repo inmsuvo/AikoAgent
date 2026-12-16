@@ -232,7 +232,8 @@ fun NotesScreen(onBack: () -> Unit) {
         AikoDivider()
 
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            AikoSegmentedTabs(tabs = listOf("All", "Notes", "To-Dos"), selectedIndex = filterTab, onSelect = { filterTab = it })
+            val noteTabs = listOf("All", "Notes", "To-Dos")
+            AikoSegmentedTabs(tabs = noteTabs, selected = noteTabs[filterTab], onSelect = { sel -> filterTab = noteTabs.indexOf(sel).coerceAtLeast(0) })
             AikoTextField(value = query, onValueChange = { query = it }, placeholder = "Search notes & tasks…")
         }
 
@@ -307,19 +308,13 @@ fun NotesScreen(onBack: () -> Unit) {
         AikoDialog(
             title = if (editId.isEmpty()) "New Item" else "Edit Item",
             onDismiss = { showDialog = false },
-            actions = {
-                AikoPill(onClick = { showDialog = false }) {
-                    Text("Cancel", style = MaterialTheme.typography.labelMedium, color = c.textSecondary, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
+            confirmText = "Save",
+            onConfirm = {
+                if (titleInput.isNotBlank() || bodyInput.isNotBlank()) {
+                    engine.upsertNote(context, editId, titleInput, bodyInput, false, isTodoInput, false)
+                    tick++
                 }
-                AikoPill(bg = c.primaryCta, onClick = {
-                    if (titleInput.isNotBlank() || bodyInput.isNotBlank()) {
-                        engine.upsertNote(context, editId, titleInput, bodyInput, false, isTodoInput, false)
-                        tick++
-                    }
-                    showDialog = false
-                }) {
-                    Text("Save", style = MaterialTheme.typography.labelMedium, color = c.onPrimaryCta, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
-                }
+                showDialog = false
             },
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {

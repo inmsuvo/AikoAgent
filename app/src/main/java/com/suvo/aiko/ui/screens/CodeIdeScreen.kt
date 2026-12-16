@@ -73,11 +73,12 @@ fun CodeIdeScreen(
         )
         AikoDivider()
 
+        val ideTabs = listOf("Files", "Editor", "Git")
         Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
             AikoSegmentedTabs(
-                tabs = listOf("Files", "Editor", "Git"),
-                selectedIndex = tab,
-                onSelect = { tab = it },
+                tabs = ideTabs,
+                selected = ideTabs[tab],
+                onSelect = { sel -> tab = ideTabs.indexOf(sel).coerceAtLeast(0) },
             )
         }
 
@@ -309,29 +310,23 @@ fun CodeIdeScreen(
         AikoDialog(
             title = if (createIsFolder) "New Folder" else "New File",
             onDismiss = { showCreateDialog = false },
-            actions = {
-                AikoPill(onClick = { showCreateDialog = false }) {
-                    Text("Cancel", style = MaterialTheme.typography.labelMedium, color = c.textSecondary, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
-                }
-                AikoPill(bg = c.primaryCta, onClick = {
-                    val clean = createName.trim()
-                    if (clean.isNotEmpty()) {
-                        val rel = if (currentDir.isEmpty()) clean else "$currentDir/$clean"
-                        if (createIsFolder) {
-                            engine.createFolder(context, rel)
-                        } else {
-                            engine.saveFile(context, rel, "")
-                            activeFilePath = rel
-                            editorText = ""
-                            isDirty = false
-                            tab = 1
-                        }
-                        refreshTick++
+            confirmText = "Create",
+            onConfirm = {
+                val clean = createName.trim()
+                if (clean.isNotEmpty()) {
+                    val rel = if (currentDir.isEmpty()) clean else "$currentDir/$clean"
+                    if (createIsFolder) {
+                        engine.createFolder(context, rel)
+                    } else {
+                        engine.saveFile(context, rel, "")
+                        activeFilePath = rel
+                        editorText = ""
+                        isDirty = false
+                        tab = 1
                     }
-                    showCreateDialog = false
-                }) {
-                    Text("Create", style = MaterialTheme.typography.labelMedium, color = c.onPrimaryCta, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
+                    refreshTick++
                 }
+                showCreateDialog = false
             },
         ) {
             AikoTextField(
