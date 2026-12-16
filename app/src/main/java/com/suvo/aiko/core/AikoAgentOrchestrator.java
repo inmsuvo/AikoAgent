@@ -780,8 +780,7 @@ public final class AikoAgentOrchestrator {
                     StringBuilder sb = new StringBuilder();
                     for (AikoWorkspaceEngine.NoteItem ni : notes) {
                         sb.append(ni.isTodo ? (ni.done ? "[x] " : "[ ] ") : "- ")
-                          .append(ni.title).append(": ").append(ni.body).append('
-');
+                          .append(ni.title).append(": ").append(ni.body).append('\n');
                     }
                     result = sb.toString().trim();
                 }
