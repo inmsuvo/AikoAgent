@@ -486,6 +486,30 @@ public final class VirtualDisplayController {
         shellExecutor.execute(() -> dispatchKeyEvent(keyCode));
     }
 
+    public String runShizukuShell(String command) {
+        try {
+            java.lang.reflect.Method m = Shizuku.class.getDeclaredMethod(
+                "newProcess", String[].class, String[].class, String.class
+            );
+            m.setAccessible(true);
+            Process proc = (Process) m.invoke(null, new String[]{"sh", "-c", command}, null, null);
+            if (proc == null) return "Failed to start Shizuku shell process";
+            StringBuilder sb = new StringBuilder();
+            try (BufferedReader br = new BufferedReader(new InputStreamReader(proc.getInputStream()))) {
+                String line;
+                int count = 0;
+                while ((line = br.readLine()) != null && count < 400) {
+                    sb.append(line).append('\n');
+                    count++;
+                }
+            }
+            proc.waitFor(15, TimeUnit.SECONDS);
+            return sb.toString().trim();
+        } catch (Throwable t) {
+            return "Shizuku shell error: " + t.getMessage();
+        }
+    }
+
     private String runShellViaShizuku(String command) {
         try {
             java.lang.reflect.Method m = Shizuku.class.getDeclaredMethod(

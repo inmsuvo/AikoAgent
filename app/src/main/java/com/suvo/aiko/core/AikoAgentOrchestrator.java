@@ -60,6 +60,7 @@ public final class AikoAgentOrchestrator {
     private final LlmClient llm = new LlmClient();
     private final McpClient mcp = new McpClient();
     private final OkHttpClient webHttp = new OkHttpClient.Builder()
+        .addInterceptor(AikoNetworkInspector.get())
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(25, TimeUnit.SECONDS)
         .followRedirects(true)
@@ -113,6 +114,9 @@ public final class AikoAgentOrchestrator {
           .append("```tool\n{\"tool\":\"press_key\",\"keycode\":4}\n```\n")
           .append("```tool\n{\"tool\":\"todo_write\",\"items\":[{\"title\":\"Step 1\",\"status\":\"in_progress\"},{\"title\":\"Step 2\",\"status\":\"pending\"}]}\n```\n")
           .append("```tool\n{\"tool\":\"list_files\"}\n```\n")
+          .append("```tool\n{\"tool\":\"create_mini_app\",\"id\":\"my_app\",\"name\":\"My App\",\"description\":\"Short desc\",\"html\":\"<!doctype html>...\"}\n```\n")
+          .append("```tool\n{\"tool\":\"note_write\",\"title\":\"Note Title\",\"body\":\"Note text\",\"isTodo\":false}\n```\n")
+          .append("```tool\n{\"tool\":\"note_list\"}\n```\n")
           .append("```tool\n{\"tool\":\"glob_files\",\"pattern\":\"*.kt\"}\n```\n")
           .append("```tool\n{\"tool\":\"grep_files\",\"pattern\":\"TODO\"}\n```\n")
           .append("```tool\n{\"tool\":\"read_file\",\"name\":\"notes.txt\"}\n```\n")
@@ -746,6 +750,40 @@ public final class AikoAgentOrchestrator {
                     store.recordAudit(bot.name, "MCP_CALL", name + " @ " + url, "EXECUTED");
                 } catch (Throwable t) {
                     result = "MCP call failed: " + t.getMessage();
+                }
+                break;
+            }
+            case "create_mini_app": {
+                result = AikoMiniAppsEngine.get().createOrUpdateApp(
+                    ctx,
+                    args.optString("id", "custom_app"),
+                    args.optString("name", "Custom App"),
+                    args.optString("description", "Built by Aiko"),
+                    args.optString("html", "<h1>Hello Aiko</h1>")
+                );
+                store.recordAudit(bot.name, "MINI_APP", args.optString("name", "Custom App"), "EXECUTED");
+                break;
+            }
+            case "note_write": {
+                AikoWorkspaceEngine.NoteItem ni = AikoWorkspaceEngine.get().upsertNote(
+                    ctx, "", args.optString("title", "Note"), args.optString("body", ""),
+                    false, args.optBoolean("isTodo", false), false
+                );
+                result = "Saved note '" + ni.title + "' (" + ni.id + ").";
+                break;
+            }
+            case "note_list": {
+                List<AikoWorkspaceEngine.NoteItem> notes = AikoWorkspaceEngine.get().getNotes(ctx);
+                if (notes.isEmpty()) {
+                    result = "(No saved notes)";
+                } else {
+                    StringBuilder sb = new StringBuilder();
+                    for (AikoWorkspaceEngine.NoteItem ni : notes) {
+                        sb.append(ni.isTodo ? (ni.done ? "[x] " : "[ ] ") : "- ")
+                          .append(ni.title).append(": ").append(ni.body).append('
+');
+                    }
+                    result = sb.toString().trim();
                 }
                 break;
             }

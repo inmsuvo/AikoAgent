@@ -49,6 +49,7 @@ public final class LlmClient {
     private static final MediaType JSON_TYPE = MediaType.get("application/json; charset=utf-8");
 
     private final OkHttpClient http = new OkHttpClient.Builder()
+        .addInterceptor(AikoNetworkInspector.get())
         .connectTimeout(25, TimeUnit.SECONDS)
         .readTimeout(120, TimeUnit.SECONDS)
         .writeTimeout(30, TimeUnit.SECONDS)
