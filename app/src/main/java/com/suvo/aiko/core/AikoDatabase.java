@@ -161,13 +161,18 @@ public final class AikoDatabase extends SQLiteOpenHelper {
         if (ftsQ.isEmpty()) return results;
         try {
             SQLiteDatabase db = getReadableDatabase();
-            Cursor c;
+            Cursor c = null;
             if (ftsAvailable) {
-                c = db.rawQuery(
-                    "SELECT scope, sender, content FROM messages_fts WHERE messages_fts MATCH ? LIMIT ?",
-                    new String[]{ftsQ, String.valueOf(limit)}
-                );
-            } else {
+                try {
+                    c = db.rawQuery(
+                        "SELECT scope, sender, content FROM messages_fts WHERE messages_fts MATCH ? LIMIT ?",
+                        new String[]{ftsQ, String.valueOf(limit)}
+                    );
+                } catch (Throwable ignored) {
+                    ftsAvailable = false;
+                }
+            }
+            if (c == null) {
                 String like = "%" + query.trim() + "%";
                 c = db.rawQuery(
                     "SELECT scope, sender, content FROM messages WHERE content LIKE ? ORDER BY ts DESC LIMIT ?",
@@ -193,13 +198,18 @@ public final class AikoDatabase extends SQLiteOpenHelper {
         if (ftsQ.isEmpty()) return results;
         try {
             SQLiteDatabase db = getReadableDatabase();
-            Cursor c;
+            Cursor c = null;
             if (ftsAvailable) {
-                c = db.rawQuery(
-                    "SELECT category, title, content FROM memories_fts WHERE memories_fts MATCH ? LIMIT ?",
-                    new String[]{ftsQ, String.valueOf(limit)}
-                );
-            } else {
+                try {
+                    c = db.rawQuery(
+                        "SELECT category, title, content FROM memories_fts WHERE memories_fts MATCH ? LIMIT ?",
+                        new String[]{ftsQ, String.valueOf(limit)}
+                    );
+                } catch (Throwable ignored) {
+                    ftsAvailable = false;
+                }
+            }
+            if (c == null) {
                 String like = "%" + query.trim() + "%";
                 c = db.rawQuery(
                     "SELECT category, title, content FROM memories WHERE title LIKE ? OR content LIKE ? ORDER BY ts DESC LIMIT ?",

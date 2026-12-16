@@ -1112,8 +1112,8 @@ public final class AikoAgentOrchestrator {
         distillPool.execute(() -> {
             try {
                 String extractorSys = "You are a strict personal memory distiller. Decide if the user's message reveals a durable personal fact, preference, ongoing project, or goal worth remembering long-term. "
-                    + "Reply ONLY with compact JSON: {"save":true,"category":"Preference|Project|Goal|Fact","title":"3-6 word title","content":"1 crisp sentence"} "
-                    + "or {"save":false} if ephemeral/small-talk.";
+                    + "Reply ONLY with compact JSON: {\"save\":true,\"category\":\"Preference|Project|Goal|Fact\",\"title\":\"3-6 word title\",\"content\":\"1 crisp sentence\"} "
+                    + "or {\"save\":false} if ephemeral/small-talk.";
                 String raw = llm.complete(cfg, extractorSys, Collections.emptyList(), "User: " + uText + "\nAssistant: " + aText);
                 int s = raw.indexOf('{');
                 int e = raw.lastIndexOf('}');

@@ -18,6 +18,7 @@ public final class RoutineWorker extends Worker {
     public Result doWork() {
         try {
             Context appCtx = getApplicationContext();
+            AikoDatabase.init(appCtx);
             AikoStorage.init(appCtx);
             AikoStorage store = AikoStorage.get();
             BriefRoutineEngine engine = new BriefRoutineEngine();

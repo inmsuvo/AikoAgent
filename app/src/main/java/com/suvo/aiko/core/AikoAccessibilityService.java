@@ -151,10 +151,15 @@ public class AikoAccessibilityService extends AccessibilityService {
                 }
             }
         }
-        // Fallback to Virtual Display swipe gesture
+        // Fallback to Virtual Display swipe gesture scaled to current orientation
+        VirtualDisplayController vd = VirtualDisplayController.get();
+        int cx = Math.max(100, vd.getCurrentWidth() / 2);
+        int h = Math.max(300, vd.getCurrentHeight());
+        int topY = Math.round(h * 0.25f);
+        int botY = Math.round(h * 0.75f);
         return backward
-            ? VirtualDisplayController.get().dispatchSwipe(360, 320, 360, 960, 320)
-            : VirtualDisplayController.get().dispatchSwipe(360, 960, 360, 320, 320);
+            ? vd.dispatchSwipe(cx, topY, cx, botY, 320)
+            : vd.dispatchSwipe(cx, botY, cx, topY, 320);
     }
 
     private static AccessibilityNodeInfo findNearestEditable(AccessibilityNodeInfo node) {
