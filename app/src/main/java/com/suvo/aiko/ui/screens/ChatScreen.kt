@@ -48,6 +48,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.Locale
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.suvo.aiko.core.AikoModels.*
@@ -64,6 +65,7 @@ fun ChatScreen(
     botId: String,
     initialPrompt: String?,
     isHomeTab: Boolean,
+    bottomDockClearance: Dp = 0.dp,
     onLeftAction: () -> Unit,
     onOpenVirtualDisplay: () -> Unit,
     onOpenGroups: (() -> Unit)?,
@@ -80,6 +82,7 @@ fun ChatScreen(
 
     var input by remember { mutableStateOf("") }
     var showBotSheet by remember { mutableStateOf(false) }
+    var showComposerOptions by remember { mutableStateOf(false) }
     var attachedImageB64 by remember { mutableStateOf<String?>(null) }
     var attachedLabel by remember { mutableStateOf<String?>(null) }
     var attachedTextPrefix by remember { mutableStateOf("") }
@@ -150,7 +153,7 @@ fun ChatScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(c.canvas)
+            .aikoCanvas(c)
             .imePadding()
             .then(if (isHomeTab) Modifier else Modifier.navigationBarsPadding()),
     ) {
@@ -312,10 +315,17 @@ fun ChatScreen(
                                         .background(c.surface)
                                         .padding(horizontal = 14.dp, vertical = 10.dp),
                                 ) {
+                                    val cleanStream = remember(state.streamingText) {
+                                        var s = state.streamingText
+                                        s = Regex("<(?:think|thought)>[\\s\\S]*?</(?:think|thought)>", RegexOption.IGNORE_CASE).replace(s, "")
+                                        val openIdx = Regex("<(?:think|thought)>", RegexOption.IGNORE_CASE).find(s)?.range?.first
+                                        if (openIdx != null) s = s.substring(0, openIdx)
+                                        s.trim()
+                                    }
                                     Text(
-                                        text = state.streamingText,
+                                        text = cleanStream.ifEmpty { "Thinking…" },
                                         style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 21.sp),
-                                        color = c.textPrimary,
+                                        color = if (cleanStream.isEmpty()) c.textSecondary else c.textPrimary,
                                     )
                                 }
                             }
@@ -361,7 +371,7 @@ fun ChatScreen(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = bottomDockClearance + 8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             if (state.agentTodos.isNotEmpty()) {
@@ -369,8 +379,7 @@ fun ChatScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(c.surface)
+                        .aikoCard(c, 16.dp)
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
@@ -442,24 +451,43 @@ fun ChatScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
+                if (showComposerOptions) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AikoPill(onClick = { showBotSheet = true }) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(Icons.Rounded.Bolt, contentDescription = null, tint = c.accent, modifier = Modifier.size(14.dp))
+                                Text(bot?.handle ?: "@aiko", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = c.textPrimary)
+                            }
+                        }
+                        AikoPill(
+                            bg = if (state.deepThinkEnabled) c.primaryCta else c.surfacePill,
+                            onClick = { vm.toggleDeepThink() },
+                        ) {
+                            Text("DeepThink", style = MaterialTheme.typography.labelSmall, color = if (state.deepThinkEnabled) c.onPrimaryCta else c.textSecondary, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                        }
+                        AikoPill(
+                            bg = if (state.deepSearchEnabled) c.primaryCta else c.surfacePill,
+                            onClick = { vm.toggleDeepSearch() },
+                        ) {
+                            Text("DeepSearch", style = MaterialTheme.typography.labelSmall, color = if (state.deepSearchEnabled) c.onPrimaryCta else c.textSecondary, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                        }
+                    }
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         AikoCircleIconBtn(Icons.Rounded.AttachFile, "Attach Image or File", onClick = { attachLauncher.launch(arrayOf("image/*", "text/*", "application/json")) }, size = 34.dp)
-                        AikoPill(onClick = { showBotSheet = true }) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                Icon(Icons.Rounded.Bolt, contentDescription = null, tint = c.accent, modifier = Modifier.size(15.dp))
-                                Text(bot?.handle ?: "@aiko", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = c.textPrimary)
-                                Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null, tint = c.textSecondary, modifier = Modifier.size(14.dp))
-                            }
-                        }
                         val modeLabel = when (state.agentMode) {
                             AgentMode.PLAN -> "Plan"
                             AgentMode.ACCEPT_EDITS -> "Edits"
@@ -478,20 +506,16 @@ fun ChatScreen(
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                             )
                         }
-                        AikoPill(
-                            bg = if (state.deepThinkEnabled) c.accentContainer else c.surfacePill,
-                            onClick = { vm.toggleDeepThink() },
-                        ) {
-                            Text("Think", style = MaterialTheme.typography.labelSmall, color = if (state.deepThinkEnabled) c.accent else c.textSecondary, modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp))
-                        }
-                        AikoPill(
-                            bg = if (state.deepSearchEnabled) c.accentContainer else c.surfacePill,
-                            onClick = { vm.toggleDeepSearch() },
-                        ) {
-                            Text("Search", style = MaterialTheme.typography.labelSmall, color = if (state.deepSearchEnabled) c.accent else c.textSecondary, modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp))
-                        }
+                        val hasExtras = state.deepThinkEnabled || state.deepSearchEnabled || showComposerOptions
+                        AikoCircleIconBtn(
+                            icon = Icons.Rounded.Tune,
+                            contentDescription = "Thinking & Search Options",
+                            tint = if (hasExtras) c.accent else c.textSecondary,
+                            bg = if (hasExtras) c.accentContainer else c.surfacePill,
+                            onClick = { showComposerOptions = !showComposerOptions },
+                            size = 34.dp,
+                        )
                     }
-                    Spacer(Modifier.width(6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         AikoCircleIconBtn(
                             Icons.Rounded.Mic,
@@ -544,47 +568,46 @@ fun ChatScreen(
     }
 
     previewArtifactHtml?.let { (artLang, artCode) ->
-        AlertDialog(
-            onDismissRequest = { previewArtifactHtml = null },
-            title = { Text("Interactive Artifact · $artLang") },
-            text = {
-                val htmlDoc = remember(artLang, artCode) {
-                    when (artLang.lowercase()) {
-                        "svg" -> "<!doctype html><html><body style='margin:0;display:flex;justify-content:center;align-items:center;background:#fff;'>$artCode</body></html>"
-                        "mermaid" -> "<!doctype html><html><head><script src='https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js'></script></head><body><div class='mermaid'>$artCode</div><script>mermaid.initialize({startOnLoad:true});</script></body></html>"
-                        else -> artCode
-                    }
+        AikoDialog(
+            title = "Interactive Artifact · $artLang",
+            onDismiss = { previewArtifactHtml = null },
+            dismissText = "Close",
+            confirmText = "Save",
+            onConfirm = {
+                runCatching {
+                    val dir = File(chatCtx.filesDir, "aiko_workspace").apply { mkdirs() }
+                    val ext = if (artLang.lowercase() == "svg") "svg" else "html"
+                    File(dir, "artifact_${System.currentTimeMillis() % 10000}.$ext").writeText(artCode)
+                    Toast.makeText(chatCtx, "Saved artifact to workspace", Toast.LENGTH_SHORT).show()
                 }
-                AndroidView(
-                    factory = { ctx ->
-                        WebView(ctx).apply {
-                            settings.javaScriptEnabled = true
-                            settings.domStorageEnabled = true
-                            webViewClient = WebViewClient()
-                            loadDataWithBaseURL("https://localhost/", htmlDoc, "text/html", "UTF-8", null)
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth().height(380.dp).clip(RoundedCornerShape(12.dp)),
-                )
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    runCatching {
-                        val dir = File(chatCtx.filesDir, "aiko_workspace").apply { mkdirs() }
-                        val ext = if (artLang.lowercase() == "svg") "svg" else "html"
-                        File(dir, "artifact_${System.currentTimeMillis() % 10000}.$ext").writeText(artCode)
-                        Toast.makeText(chatCtx, "Saved artifact to workspace", Toast.LENGTH_SHORT).show()
+        ) {
+            val htmlDoc = remember(artLang, artCode) {
+                when (artLang.lowercase()) {
+                    "svg" -> "<!doctype html><html><body style='margin:0;display:flex;justify-content:center;align-items:center;background:#fff;'>$artCode</body></html>"
+                    "mermaid" -> "<!doctype html><html><head><script src='https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js'></script></head><body><div class='mermaid'>$artCode</div><script>mermaid.initialize({startOnLoad:true});</script></body></html>"
+                    else -> artCode
+                }
+            }
+            AndroidView(
+                factory = { ctx ->
+                    WebView(ctx).apply {
+                        settings.javaScriptEnabled = true
+                        settings.domStorageEnabled = true
+                        webViewClient = WebViewClient()
+                        loadDataWithBaseURL("https://localhost/", htmlDoc, "text/html", "UTF-8", null)
                     }
-                }) { Text("Save") }
-            },
-            dismissButton = { TextButton(onClick = { previewArtifactHtml = null }) { Text("Close") } },
-        )
+                },
+                modifier = Modifier.fillMaxWidth().height(340.dp).clip(RoundedCornerShape(12.dp)),
+            )
+        }
     }
 
     if (showBotSheet) {
         ModalBottomSheet(
             onDismissRequest = { showBotSheet = false },
-            containerColor = c.surface,
+            containerColor = c.surfaceElevated,
+            contentColor = c.textPrimary,
         ) {
             Column(
                 modifier = Modifier
@@ -664,13 +687,27 @@ fun ChatMessageBubble(
     val c = LocalAikoPalette.current
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
-    val thinkMatch = remember(msg.content) {
-        if (!msg.isUser) Regex("<think>([\\s\\S]*?)</think>").find(msg.content) else null
+    val parsedThought = remember(msg.content) {
+        if (msg.isUser) Pair("", msg.content)
+        else {
+            val closedRegex = Regex("<(?:think|thought)>([\\s\\S]*?)</(?:think|thought)>", RegexOption.IGNORE_CASE)
+            val allClosed = closedRegex.findAll(msg.content).toList()
+            if (allClosed.isNotEmpty()) {
+                val t = allClosed.joinToString("\n\n") { it.groupValues[1].trim() }.trim()
+                val body = closedRegex.replace(msg.content, "").trim()
+                Pair(t, body)
+            } else {
+                val openMatch = Regex("<(?:think|thought)>([\\s\\S]*)$", RegexOption.IGNORE_CASE).find(msg.content)
+                if (openMatch != null) {
+                    Pair(openMatch.groupValues[1].trim(), msg.content.substring(0, openMatch.range.first).trim())
+                } else {
+                    Pair("", msg.content)
+                }
+            }
+        }
     }
-    val thoughtText = thinkMatch?.groupValues?.getOrNull(1)?.trim().orEmpty()
-    val visibleBody = remember(msg.content, thinkMatch) {
-        if (thinkMatch != null) msg.content.replace(thinkMatch.value, "").trim() else msg.content
-    }
+    val thoughtText = parsedThought.first
+    val visibleBody = parsedThought.second
     var showThought by remember(msg.id) { mutableStateOf(false) }
     val parts = remember(visibleBody) { visibleBody.split("```") }
 

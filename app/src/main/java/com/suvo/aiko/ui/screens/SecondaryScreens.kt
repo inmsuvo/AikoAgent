@@ -11,6 +11,7 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.core.graphics.drawable.toBitmap
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.foundation.Image
@@ -74,7 +75,7 @@ fun ModelsScreen(vm: AikoViewModel, onBack: () -> Unit) {
     var endpoint by remember { mutableStateOf(selectedPreset.endpoint) }
     var showKey by remember { mutableStateOf(false) }
 
-    Column(modifier = Modifier.fillMaxSize().background(c.canvas).imePadding().navigationBarsPadding()) {
+    Column(modifier = Modifier.fillMaxSize().aikoCanvas(c).imePadding().navigationBarsPadding()) {
         AikoTopBar(
             left = { AikoCircleIconBtn(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = onBack) },
             center = { Text("Models & API Keys", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = c.textPrimary) },
@@ -100,7 +101,7 @@ fun ModelsScreen(vm: AikoViewModel, onBack: () -> Unit) {
             if (showEditor) {
                 item(key = "editor") {
                     Column(
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surface).padding(14.dp),
+                        modifier = Modifier.fillMaxWidth().aikoCard(c).padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Text(if (editingId == null) "Connect BYOK Provider" else "Edit Provider", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = c.textPrimary)
@@ -117,22 +118,23 @@ fun ModelsScreen(vm: AikoViewModel, onBack: () -> Unit) {
                                 }
                             }
                         }
-                        OutlinedTextField(
+                        AikoTextField(
                             value = apiKey,
                             onValueChange = { apiKey = it },
-                            label = { Text("API Key") },
-                            singleLine = true,
+                            placeholder = "API Key",
                             visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
-                            trailingIcon = {
-                                IconButton(onClick = { showKey = !showKey }) {
-                                    Icon(if (showKey) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, contentDescription = "Toggle key")
-                                }
+                            trailing = {
+                                Icon(
+                                    if (showKey) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                    contentDescription = "Toggle key",
+                                    tint = c.textSecondary,
+                                    modifier = Modifier.size(18.dp).clickable { showKey = !showKey },
+                                )
                             },
-                            modifier = Modifier.fillMaxWidth(),
                         )
-                        OutlinedTextField(value = model, onValueChange = { model = it }, label = { Text("Model ID") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = endpoint, onValueChange = { endpoint = it }, label = { Text("Endpoint URL") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Label") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        AikoTextField(value = model, onValueChange = { model = it }, placeholder = "Model ID")
+                        AikoTextField(value = endpoint, onValueChange = { endpoint = it }, placeholder = "Endpoint URL")
+                        AikoTextField(value = name, onValueChange = { name = it }, placeholder = "Label")
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             AikoPill(bg = c.primaryCta, onClick = {
                                 if (apiKey.isBlank() || model.isBlank() || endpoint.isBlank()) {
@@ -204,7 +206,7 @@ fun TeachByDemoScreen(vm: AikoViewModel, onBack: () -> Unit, onRunPlaybook: (Str
     val state by vm.state.collectAsState()
     var title by remember { mutableStateOf("") }
 
-    Column(modifier = Modifier.fillMaxSize().background(c.canvas).imePadding().navigationBarsPadding()) {
+    Column(modifier = Modifier.fillMaxSize().aikoCanvas(c).imePadding().navigationBarsPadding()) {
         AikoTopBar(
             left = { AikoCircleIconBtn(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = onBack) },
             center = { Text("Teach by Demo", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = c.textPrimary) },
@@ -218,7 +220,7 @@ fun TeachByDemoScreen(vm: AikoViewModel, onBack: () -> Unit, onRunPlaybook: (Str
         ) {
             item(key = "recorder_card") {
                 Column(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surface).padding(14.dp),
+                    modifier = Modifier.fillMaxWidth().aikoCard(c).padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text(
@@ -226,13 +228,7 @@ fun TeachByDemoScreen(vm: AikoViewModel, onBack: () -> Unit, onRunPlaybook: (Str
                         style = MaterialTheme.typography.labelMedium,
                         color = if (AikoAccessibilityService.isConnected()) c.success else c.danger,
                     )
-                    OutlinedTextField(
-                        value = title,
-                        onValueChange = { title = it },
-                        label = { Text("Playbook Title") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    AikoTextField(value = title, onValueChange = { title = it }, placeholder = "Playbook Title")
                     if (!state.isRecordingDemo) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             AikoPill(bg = c.primaryCta, onClick = {
@@ -276,7 +272,7 @@ fun TeachByDemoScreen(vm: AikoViewModel, onBack: () -> Unit, onRunPlaybook: (Str
             }
             items(state.playbooks, key = { it.id }) { pb ->
                 Row(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.surface).padding(12.dp),
+                    modifier = Modifier.fillMaxWidth().aikoCard(c).padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -342,7 +338,7 @@ fun VirtualDisplayScreen(vm: AikoViewModel, onBack: () -> Unit) {
         else apps.filter { it.label.contains(appQuery, true) || it.pkg.contains(appQuery, true) }
     }
 
-    Column(modifier = Modifier.fillMaxSize().background(c.canvas).imePadding().navigationBarsPadding()) {
+    Column(modifier = Modifier.fillMaxSize().aikoCanvas(c).imePadding().navigationBarsPadding()) {
         AikoTopBar(
             left = { AikoCircleIconBtn(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = onBack) },
             center = { Text("Phone Use · Virtual Display", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = c.textPrimary) },
@@ -357,14 +353,28 @@ fun VirtualDisplayScreen(vm: AikoViewModel, onBack: () -> Unit) {
             )
             // Live Interactive Virtual Display Mirror Surface (tap + swipe forwards coordinates via input -d)
             if (state.activeVirtualDisplayId > 0) {
+                val vdRatio = (vd.currentWidth.toFloat() / vd.currentHeight.coerceAtLeast(1).toFloat()).coerceIn(0.45f, 2.2f)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(220.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(c.surface),
+                        .aikoCard(c)
+                        .padding(10.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    AndroidView(
+                    Box(
+                        modifier = Modifier
+                            .height(240.dp)
+                            .aspectRatio(vdRatio)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color(0xFF0A0D14)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            "Virtual Display #${state.activeVirtualDisplayId}\nTap an app below to launch",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFF94A3B8),
+                        )
+                        AndroidView(
                         modifier = Modifier.fillMaxSize(),
                         factory = { ctx ->
                             TextureView(ctx).apply {
@@ -406,6 +416,7 @@ fun VirtualDisplayScreen(vm: AikoViewModel, onBack: () -> Unit) {
                             }
                         },
                     )
+                    }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AikoPill(onClick = { vd.dispatchKeyEventAsync(4) }) {
@@ -469,13 +480,7 @@ fun VirtualDisplayScreen(vm: AikoViewModel, onBack: () -> Unit) {
                     }
                 }
             }
-            OutlinedTextField(
-                value = appQuery,
-                onValueChange = { appQuery = it },
-                placeholder = { Text("Search installed apps (${apps.size})…") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            AikoTextField(value = appQuery, onValueChange = { appQuery = it }, placeholder = "Search installed apps (${apps.size})…")
         }
         AikoDivider()
 
@@ -531,7 +536,7 @@ fun EngineScreen(
     val scope = rememberCoroutineScope()
     val state by vm.state.collectAsState()
 
-    Column(modifier = Modifier.fillMaxSize().background(c.canvas).imePadding().navigationBarsPadding()) {
+    Column(modifier = Modifier.fillMaxSize().aikoCanvas(c).imePadding().navigationBarsPadding()) {
         AikoTopBar(
             left = { AikoCircleIconBtn(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClick = onBack) },
             center = { Text("Engine & Runtime", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = c.textPrimary) },
@@ -546,7 +551,7 @@ fun EngineScreen(
             item(key = "native_status") {
                 var diagResult by remember { mutableStateOf("") }
                 Column(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.surface).padding(14.dp),
+                    modifier = Modifier.fillMaxWidth().aikoCard(c).padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text("C++17 Native JNI Engine (aiko_core.cpp)", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = c.textPrimary)
@@ -583,7 +588,7 @@ fun EngineScreen(
             }
             item(key = "telemetry_card") {
                 Row(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.surface).padding(14.dp),
+                    modifier = Modifier.fillMaxWidth().aikoCard(c).padding(14.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -602,7 +607,7 @@ fun EngineScreen(
                 var selectedFile by remember { mutableStateOf("SOUL.md") }
                 var fileText by remember(selectedFile) { mutableStateOf(AikoSecurityGuard.readContextFile(context, selectedFile)) }
                 Column(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.surface).padding(14.dp),
+                    modifier = Modifier.fillMaxWidth().aikoCard(c).padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text("Identity & Context Files", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = c.textPrimary)
@@ -614,13 +619,7 @@ fun EngineScreen(
                             }
                         }
                     }
-                    OutlinedTextField(
-                        value = fileText,
-                        onValueChange = { fileText = it },
-                        minLines = 3,
-                        maxLines = 6,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    AikoTextField(value = fileText, onValueChange = { fileText = it }, placeholder = "File contents…", singleLine = false, minLines = 3, maxLines = 6)
                     AikoPill(bg = c.primaryCta, onClick = {
                         val ok = AikoSecurityGuard.writeContextFile(context, selectedFile, fileText)
                         Toast.makeText(context, if (ok) "Saved $selectedFile" else "Blocked by Prompt-Injection Guard", Toast.LENGTH_SHORT).show()
@@ -634,16 +633,16 @@ fun EngineScreen(
                 var chatId by remember(state.gatewayConfig) { mutableStateOf(state.gatewayConfig.allowedChatId) }
                 var webhook by remember(state.gatewayConfig) { mutableStateOf(state.gatewayConfig.webhookUrl) }
                 Column(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.surface).padding(14.dp),
+                    modifier = Modifier.fillMaxWidth().aikoCard(c).padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text("Messaging Gateway (Telegram + Webhook)", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = c.textPrimary)
                         Text(state.gatewayStatus, style = MaterialTheme.typography.labelSmall, color = if (state.gatewayRunning) c.success else c.textSecondary)
                     }
-                    OutlinedTextField(value = tgToken, onValueChange = { tgToken = it }, label = { Text("Telegram Bot Token") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = chatId, onValueChange = { chatId = it }, label = { Text("Allowed Chat ID (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = webhook, onValueChange = { webhook = it }, label = { Text("Outbound Webhook URL (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    AikoTextField(value = tgToken, onValueChange = { tgToken = it }, placeholder = "Telegram Bot Token")
+                    AikoTextField(value = chatId, onValueChange = { chatId = it }, placeholder = "Allowed Chat ID (optional)")
+                    AikoTextField(value = webhook, onValueChange = { webhook = it }, placeholder = "Outbound Webhook URL (optional)")
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AikoPill(bg = c.surfacePill, onClick = {
                             vm.saveGatewayConfig(tgToken, chatId, webhook)
@@ -665,7 +664,7 @@ fun EngineScreen(
                 var skTrigger by remember { mutableStateOf("") }
                 var skProc by remember { mutableStateOf("") }
                 Column(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.surface).padding(14.dp),
+                    modifier = Modifier.fillMaxWidth().aikoCard(c).padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text("Learned Procedural Skills (${state.agentSkills.size})", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = c.textPrimary)
@@ -682,9 +681,9 @@ fun EngineScreen(
                             }
                         }
                     }
-                    OutlinedTextField(value = skName, onValueChange = { skName = it }, label = { Text("Skill Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = skTrigger, onValueChange = { skTrigger = it }, label = { Text("When to Trigger") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = skProc, onValueChange = { skProc = it }, label = { Text("Procedure Steps") }, modifier = Modifier.fillMaxWidth())
+                    AikoTextField(value = skName, onValueChange = { skName = it }, placeholder = "Skill Name")
+                    AikoTextField(value = skTrigger, onValueChange = { skTrigger = it }, placeholder = "When to Trigger")
+                    AikoTextField(value = skProc, onValueChange = { skProc = it }, placeholder = "Procedure Steps", singleLine = false, minLines = 2, maxLines = 4)
                     AikoPill(bg = c.primaryCta, onClick = {
                         if (skName.isNotBlank() && skProc.isNotBlank()) {
                             vm.addAgentSkill(skName, skTrigger, skProc)
@@ -700,7 +699,7 @@ fun EngineScreen(
                 var hkMsg by remember { mutableStateOf("") }
                 var hkBlock by remember { mutableStateOf(false) }
                 Column(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.surface).padding(14.dp),
+                    modifier = Modifier.fillMaxWidth().aikoCard(c).padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text("Agent Harness Hooks (${state.agentHooks.size})", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = c.textPrimary)
@@ -711,13 +710,13 @@ fun EngineScreen(
                                 if (hk.message.isNotBlank()) Text(hk.message, style = MaterialTheme.typography.labelSmall, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Switch(checked = hk.enabled, onCheckedChange = { vm.toggleAgentHook(hk.id) })
+                                AikoSwitch(checked = hk.enabled, onCheckedChange = { vm.toggleAgentHook(hk.id) })
                                 AikoCircleIconBtn(Icons.Rounded.DeleteOutline, "Delete Hook", onClick = { vm.deleteAgentHook(hk.id) }, tint = c.danger, size = 30.dp)
                             }
                         }
                     }
-                    OutlinedTextField(value = hkPattern, onValueChange = { hkPattern = it }, label = { Text("Tool/Args Pattern (e.g. run_shell)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = hkMsg, onValueChange = { hkMsg = it }, label = { Text("Rule Message") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    AikoTextField(value = hkPattern, onValueChange = { hkPattern = it }, placeholder = "Tool/Args Pattern (e.g. run_shell)")
+                    AikoTextField(value = hkMsg, onValueChange = { hkMsg = it }, placeholder = "Rule Message")
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         AikoPill(bg = if (hkBlock) c.dangerContainer else c.surfacePill, onClick = { hkBlock = !hkBlock }) {
                             Text(if (hkBlock) "PRE_TOOL · BLOCK" else "POST_TOOL · LOG", style = MaterialTheme.typography.labelSmall, color = if (hkBlock) c.danger else c.textPrimary, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
@@ -735,7 +734,7 @@ fun EngineScreen(
             }
             item(key = "checkpoints_card") {
                 Column(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.surface).padding(14.dp),
+                    modifier = Modifier.fillMaxWidth().aikoCard(c).padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text("Workspace Checkpoints (${state.checkpoints.size})", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = c.textPrimary)
@@ -761,7 +760,7 @@ fun EngineScreen(
                 var mcpUrl by remember { mutableStateOf("") }
                 var mcpToken by remember { mutableStateOf("") }
                 Column(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.surface).padding(14.dp),
+                    modifier = Modifier.fillMaxWidth().aikoCard(c).padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text("MCP Servers (JSON-RPC 2.0)", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = c.textPrimary)
@@ -782,9 +781,9 @@ fun EngineScreen(
                             }
                         }
                     }
-                    OutlinedTextField(value = mcpName, onValueChange = { mcpName = it }, label = { Text("Server Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = mcpUrl, onValueChange = { mcpUrl = it }, label = { Text("JSON-RPC URL (https://...)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = mcpToken, onValueChange = { mcpToken = it }, label = { Text("Bearer Token (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    AikoTextField(value = mcpName, onValueChange = { mcpName = it }, placeholder = "Server Name")
+                    AikoTextField(value = mcpUrl, onValueChange = { mcpUrl = it }, placeholder = "JSON-RPC URL (https://...)")
+                    AikoTextField(value = mcpToken, onValueChange = { mcpToken = it }, placeholder = "Bearer Token (optional)")
                     AikoPill(bg = c.primaryCta, onClick = {
                         if (mcpName.isNotBlank() && mcpUrl.isNotBlank()) {
                             vm.addMcpServer(mcpName, mcpUrl, mcpToken)
@@ -802,7 +801,7 @@ fun EngineScreen(
                     dir.listFiles()?.sortedByDescending { it.lastModified() }.orEmpty()
                 }
                 Column(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.surface).padding(14.dp),
+                    modifier = Modifier.fillMaxWidth().aikoCard(c).padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -828,7 +827,7 @@ fun EngineScreen(
                 }
             }
             item(key = "perm_actions") {
-                Column(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surface)) {
+                Column(modifier = Modifier.fillMaxWidth().aikoCard(c)) {
                     EngineRow("Accessibility Service", "Required for UI tree & Teach by Demo") {
                         runCatching { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                             .onFailure { Toast.makeText(context, "Could not open Accessibility Settings", Toast.LENGTH_SHORT).show() }

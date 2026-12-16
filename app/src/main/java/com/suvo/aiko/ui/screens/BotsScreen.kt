@@ -41,6 +41,7 @@ fun BotsScreen(
     var filter by remember { mutableStateOf("All") }
     var showCreateBot by remember { mutableStateOf(false) }
     var showCreateGroup by remember { mutableStateOf(false) }
+    var activeSection by remember { mutableStateOf("Bots") }
 
     val filteredBots = remember(state.bots, query) {
         state.bots.filter {
@@ -53,16 +54,16 @@ fun BotsScreen(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize().background(c.canvas).imePadding()) {
+    Column(modifier = Modifier.fillMaxSize().aikoCanvas(c).imePadding()) {
         AikoTopBar(
-            center = { Text("Bots & Groups", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = c.textPrimary) },
-            right = { AikoCircleIconBtn(Icons.Rounded.Add, "Create Bot", onClick = { showCreateBot = true }) },
+            center = { Text("Agents", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = c.textPrimary) },
+            right = { AikoCircleIconBtn(Icons.Rounded.Add, if (activeSection == "Groups") "Create Group" else "Create Bot", onClick = { if (activeSection == "Groups") showCreateGroup = true else showCreateBot = true }) },
         )
         AikoDivider()
 
         LazyColumn(
             modifier = Modifier.fillMaxWidth().weight(1f),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 100.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item(key = "search") {
@@ -138,8 +139,7 @@ fun BotsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(c.surface)
+                            .aikoCard(c)
                             .clickable { onOpenGroup(grp.id) }
                             .padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -174,8 +174,7 @@ fun BotsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(c.surface)
+                            .aikoCard(c)
                             .clickable { onOpenBotDm(bot.id) }
                             .padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -210,60 +209,61 @@ fun BotsScreen(
         var handle by remember { mutableStateOf("") }
         var tagline by remember { mutableStateOf("") }
         var prompt by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { showCreateBot = false },
-            title = { Text("Create Custom Bot") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name") }, singleLine = true)
-                    OutlinedTextField(value = handle, onValueChange = { handle = it }, label = { Text("@handle") }, singleLine = true)
-                    OutlinedTextField(value = tagline, onValueChange = { tagline = it }, label = { Text("Tagline") }, singleLine = true)
-                    OutlinedTextField(value = prompt, onValueChange = { prompt = it }, label = { Text("System Prompt") }, maxLines = 3)
-                }
+        AikoDialog(
+            title = "Create Custom Bot",
+            onDismiss = { showCreateBot = false },
+            confirmText = "Create",
+            onConfirm = {
+                vm.createBot(name, handle, tagline, prompt, 0xFF06B6D4L)
+                showCreateBot = false
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    vm.createBot(name, handle, tagline, prompt, 0xFF06B6D4L)
-                    showCreateBot = false
-                }) { Text("Create") }
-            },
-            dismissButton = { TextButton(onClick = { showCreateBot = false }) { Text("Cancel") } },
-        )
+        ) {
+            AikoTextField(value = name, onValueChange = { name = it }, placeholder = "Bot Name")
+            AikoTextField(value = handle, onValueChange = { handle = it }, placeholder = "@handle")
+            AikoTextField(value = tagline, onValueChange = { tagline = it }, placeholder = "Short tagline")
+            AikoTextField(value = prompt, onValueChange = { prompt = it }, placeholder = "System prompt…", singleLine = false, minLines = 3, maxLines = 4)
+        }
     }
 
     if (showCreateGroup) {
         var title by remember { mutableStateOf("") }
         var desc by remember { mutableStateOf("") }
         val selected = remember { mutableStateListOf("aiko_core", "aiko_operator") }
-        AlertDialog(
-            onDismissRequest = { showCreateGroup = false },
-            title = { Text("Create Multi-Bot Group") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Group Title") }, singleLine = true)
-                    OutlinedTextField(value = desc, onValueChange = { desc = it }, label = { Text("Description") }, singleLine = true)
-                    state.bots.forEach { b ->
-                        val checked = b.id in selected
-                        Row(
-                            modifier = Modifier.fillMaxWidth().clickable {
-                                if (checked) selected.remove(b.id) else selected.add(b.id)
-                            },
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Checkbox(checked = checked, onCheckedChange = { if (it) selected.add(b.id) else selected.remove(b.id) })
-                            Text("${b.name} (${b.handle})")
+        AikoDialog(
+            title = "Create Multi-Bot Group",
+            onDismiss = { showCreateGroup = false },
+            confirmText = "Create",
+            onConfirm = {
+                vm.createGroup(title, desc, selected.toList())
+                showCreateGroup = false
+            },
+        ) {
+            AikoTextField(value = title, onValueChange = { title = it }, placeholder = "Group Title")
+            AikoTextField(value = desc, onValueChange = { desc = it }, placeholder = "Description")
+            state.bots.forEach { b ->
+                val checked = b.id in selected
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (checked) c.accentContainer else c.surfacePill)
+                        .clickable {
+                            if (checked) selected.remove(b.id) else selected.add(b.id)
                         }
-                    }
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text("${b.name} (${b.handle})", style = MaterialTheme.typography.bodyMedium, color = c.textPrimary)
+                    Icon(
+                        if (checked) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                        contentDescription = null,
+                        tint = if (checked) c.accent else c.textSecondary,
+                        modifier = Modifier.size(18.dp),
+                    )
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    vm.createGroup(title, desc, selected.toList())
-                    showCreateGroup = false
-                }) { Text("Create") }
-            },
-            dismissButton = { TextButton(onClick = { showCreateGroup = false }) { Text("Cancel") } },
-        )
+            }
+        }
     }
 }
 
@@ -288,7 +288,7 @@ fun GroupChatScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(c.canvas)
+            .aikoCanvas(c)
             .imePadding()
             .navigationBarsPadding(),
     ) {
@@ -344,8 +344,7 @@ fun GroupChatScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 14.dp, vertical = 6.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(c.surface)
+                    .aikoCard(c)
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {

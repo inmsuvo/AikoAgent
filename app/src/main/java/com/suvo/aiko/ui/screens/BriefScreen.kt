@@ -25,20 +25,25 @@ import com.suvo.aiko.ui.AikoViewModel
 import com.suvo.aiko.ui.theme.*
 
 @Composable
-fun BriefScreen(vm: AikoViewModel) {
+fun BriefScreen(
+    vm: AikoViewModel,
+    onOpenVirtualDisplay: () -> Unit = {},
+    onOpenTeachByDemo: () -> Unit = {},
+    onLaunchOperatorTask: (String) -> Unit = {},
+) {
     val c = LocalAikoPalette.current
     val context = LocalContext.current
     val state by vm.state.collectAsState()
 
-    var subTab by remember { mutableStateOf("Brief") }
+    var subTab by remember { mutableStateOf("Phone Use") }
     var viewingBrief by remember { mutableStateOf<BriefArtifact?>(null) }
     var showAddRoutine by remember { mutableStateOf(false) }
     var showAddRule by remember { mutableStateOf(false) }
     var showAddMemory by remember { mutableStateOf(false) }
 
-    Column(modifier = Modifier.fillMaxSize().background(c.canvas).imePadding()) {
+    Column(modifier = Modifier.fillMaxSize().aikoCanvas(c).imePadding()) {
         AikoTopBar(
-            center = { Text("Brief & Memory", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = c.textPrimary) },
+            center = { Text("Automate", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = c.textPrimary) },
             right = {
                 AikoCircleIconBtn(Icons.Rounded.Sync, "Sync Memory & Rules", onClick = {
                     vm.refreshState()
@@ -52,7 +57,7 @@ fun BriefScreen(vm: AikoViewModel) {
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            listOf("Brief", "Chronicle", "Projects", "Routines", "Rules", "Memory").forEach { tab ->
+            listOf("Phone Use", "Brief", "Routines", "Chronicle", "Projects", "Rules", "Memory").forEach { tab ->
                 val sel = subTab == tab
                 AikoPill(bg = if (sel) c.primaryCta else c.surfacePill, onClick = { subTab = tab }) {
                     Text(tab, style = MaterialTheme.typography.labelMedium, color = if (sel) c.onPrimaryCta else c.textPrimary, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
@@ -62,10 +67,62 @@ fun BriefScreen(vm: AikoViewModel) {
 
         LazyColumn(
             modifier = Modifier.fillMaxWidth().weight(1f),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 104.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             when (subTab) {
+                "Phone Use" -> {
+                    item(key = "vd_hub_card") {
+                        var opTask by remember { mutableStateOf("") }
+                        Column(
+                            modifier = Modifier.fillMaxWidth().aikoCard(c).padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Text("Virtual Display & Phone Automation", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = c.textPrimary)
+                            Text(
+                                "Display: ${if (state.activeVirtualDisplayId > 0) "#${state.activeVirtualDisplayId} Active" else "Idle"} · Playbooks: ${state.playbooks.size}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = c.textSecondary,
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                AikoPill(bg = c.primaryCta, onClick = onOpenVirtualDisplay) {
+                                    Text("Open Virtual Display", style = MaterialTheme.typography.labelMedium, color = c.onPrimaryCta, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+                                }
+                                AikoPill(bg = c.surfacePill, onClick = onOpenTeachByDemo) {
+                                    Text("Teach by Demo", style = MaterialTheme.typography.labelMedium, color = c.textPrimary, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+                                }
+                            }
+                            AikoDivider()
+                            Text("Run Autonomous Task via @operator", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = c.textPrimary)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                AikoTextField(
+                                    value = opTask,
+                                    onValueChange = { opTask = it },
+                                    placeholder = "e.g. Open YouTube and play lofi…",
+                                    modifier = Modifier.weight(1f),
+                                )
+                                AikoCircleIconBtn(
+                                    icon = Icons.Rounded.PlayArrow,
+                                    contentDescription = "Run Operator Task",
+                                    tint = c.onPrimaryCta,
+                                    bg = c.primaryCta,
+                                    onClick = {
+                                        val clean = opTask.trim()
+                                        if (clean.isNotEmpty()) {
+                                            opTask = ""
+                                            onLaunchOperatorTask("Virtual Display task: $clean")
+                                        }
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+
                 "Brief" -> {
                     item(key = "gen_btn") {
                         AikoPill(
@@ -88,8 +145,7 @@ fun BriefScreen(vm: AikoViewModel) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(c.surface)
+                                .aikoCard(c)
                                 .clickable { viewingBrief = br }
                                 .padding(14.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -113,7 +169,7 @@ fun BriefScreen(vm: AikoViewModel) {
                     item(key = "checkin_btn") {
                         var noteText by remember { mutableStateOf("") }
                         Column(
-                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.surface).padding(14.dp),
+                            modifier = Modifier.fillMaxWidth().aikoCard(c).padding(14.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Text("Living Companion Chronicle", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = c.textPrimary)
@@ -123,7 +179,7 @@ fun BriefScreen(vm: AikoViewModel) {
                                     Text("Daily Check-In", style = MaterialTheme.typography.labelMedium, color = c.onPrimaryCta, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
                                 }
                             }
-                            OutlinedTextField(value = noteText, onValueChange = { noteText = it }, label = { Text("Add moment or goal…") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            AikoTextField(value = noteText, onValueChange = { noteText = it }, placeholder = "Add moment or goal…")
                             AikoPill(bg = c.surfacePill, onClick = {
                                 if (noteText.isNotBlank()) { vm.addChronicleEntry("Moment", noteText); noteText = "" }
                             }) {
@@ -133,7 +189,7 @@ fun BriefScreen(vm: AikoViewModel) {
                     }
                     items(state.chronicle, key = { it.id }) { ce ->
                         Row(
-                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.surface).padding(14.dp),
+                            modifier = Modifier.fillMaxWidth().aikoCard(c).padding(14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
@@ -154,13 +210,13 @@ fun BriefScreen(vm: AikoViewModel) {
                         var pInstr by remember { mutableStateOf("") }
                         var pKnow by remember { mutableStateOf("") }
                         Column(
-                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.surface).padding(14.dp),
+                            modifier = Modifier.fillMaxWidth().aikoCard(c).padding(14.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Text("Project Workspaces (${state.projects.size})", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = c.textPrimary)
-                            OutlinedTextField(value = pName, onValueChange = { pName = it }, label = { Text("Project Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                            OutlinedTextField(value = pInstr, onValueChange = { pInstr = it }, label = { Text("Custom Project Instructions") }, modifier = Modifier.fillMaxWidth())
-                            OutlinedTextField(value = pKnow, onValueChange = { pKnow = it }, label = { Text("Pinned Knowledge / Context") }, modifier = Modifier.fillMaxWidth())
+                            AikoTextField(value = pName, onValueChange = { pName = it }, placeholder = "Project Name")
+                            AikoTextField(value = pInstr, onValueChange = { pInstr = it }, placeholder = "Custom Project Instructions", singleLine = false, minLines = 2, maxLines = 4)
+                            AikoTextField(value = pKnow, onValueChange = { pKnow = it }, placeholder = "Pinned Knowledge / Context", singleLine = false, minLines = 2, maxLines = 4)
                             AikoPill(bg = c.primaryCta, onClick = {
                                 if (pName.isNotBlank()) { vm.createProject(pName, pInstr, pKnow); pName = ""; pInstr = ""; pKnow = "" }
                             }) {
@@ -194,7 +250,7 @@ fun BriefScreen(vm: AikoViewModel) {
                     }
                     items(state.routines, key = { it.id }) { rt ->
                         Column(
-                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.surface).padding(14.dp),
+                            modifier = Modifier.fillMaxWidth().aikoCard(c).padding(14.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -202,7 +258,7 @@ fun BriefScreen(vm: AikoViewModel) {
                                     Text(rt.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = c.textPrimary)
                                     Text("Every ${rt.intervalMinutes} min", style = MaterialTheme.typography.labelSmall, color = c.textSecondary)
                                 }
-                                Switch(checked = rt.enabled, onCheckedChange = { vm.toggleRoutine(rt.id) })
+                                AikoSwitch(checked = rt.enabled, onCheckedChange = { vm.toggleRoutine(rt.id) })
                             }
                             Text(rt.prompt, style = MaterialTheme.typography.bodySmall, color = c.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -225,7 +281,7 @@ fun BriefScreen(vm: AikoViewModel) {
                     }
                     items(state.rules, key = { it.id }) { r ->
                         Row(
-                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.surface).padding(14.dp),
+                            modifier = Modifier.fillMaxWidth().aikoCard(c).padding(14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
@@ -233,7 +289,7 @@ fun BriefScreen(vm: AikoViewModel) {
                                 Text(r.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = c.textPrimary)
                                 Text(r.instruction, style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
                             }
-                            Switch(checked = r.enabled, onCheckedChange = { vm.toggleRule(r.id) })
+                            AikoSwitch(checked = r.enabled, onCheckedChange = { vm.toggleRule(r.id) })
                             IconButton(onClick = { vm.deleteRule(r.id) }, modifier = Modifier.size(32.dp)) {
                                 Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete", tint = c.danger, modifier = Modifier.size(17.dp))
                             }
@@ -249,7 +305,7 @@ fun BriefScreen(vm: AikoViewModel) {
                     }
                     items(state.memories.sortedByDescending { it.pinned }, key = { it.id }) { m ->
                         Row(
-                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.surface).padding(14.dp),
+                            modifier = Modifier.fillMaxWidth().aikoCard(c).padding(14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
@@ -271,83 +327,69 @@ fun BriefScreen(vm: AikoViewModel) {
     }
 
     viewingBrief?.let { br ->
-        AlertDialog(
-            onDismissRequest = { viewingBrief = null },
-            title = { Text(br.title) },
-            text = { Text(br.body) },
-            confirmButton = { TextButton(onClick = { viewingBrief = null }) { Text("Close") } },
-        )
+        AikoDialog(
+            title = br.title,
+            onDismiss = { viewingBrief = null },
+            dismissText = "Close",
+        ) {
+            Text(br.body, style = MaterialTheme.typography.bodyMedium, color = c.textPrimary)
+        }
     }
 
     if (showAddRoutine) {
         var title by remember { mutableStateOf("") }
         var prompt by remember { mutableStateOf("") }
         var mins by remember { mutableStateOf("60") }
-        AlertDialog(
-            onDismissRequest = { showAddRoutine = false },
-            title = { Text("Add Routine") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Title") }, singleLine = true)
-                    OutlinedTextField(value = prompt, onValueChange = { prompt = it }, label = { Text("Prompt") }, maxLines = 3)
-                    OutlinedTextField(value = mins, onValueChange = { mins = it }, label = { Text("Interval (minutes)") }, singleLine = true)
-                }
+        AikoDialog(
+            title = "New Scheduled Routine",
+            onDismiss = { showAddRoutine = false },
+            confirmText = "Save",
+            onConfirm = {
+                vm.addRoutine(title, prompt, mins.toIntOrNull() ?: 60)
+                showAddRoutine = false
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    vm.addRoutine(title, prompt, mins.toIntOrNull() ?: 60)
-                    showAddRoutine = false
-                }) { Text("Save") }
-            },
-            dismissButton = { TextButton(onClick = { showAddRoutine = false }) { Text("Cancel") } },
-        )
+        ) {
+            AikoTextField(value = title, onValueChange = { title = it }, placeholder = "Routine Title")
+            AikoTextField(value = prompt, onValueChange = { prompt = it }, placeholder = "Autonomous Prompt", singleLine = false, minLines = 2, maxLines = 4)
+            AikoTextField(value = mins, onValueChange = { mins = it }, placeholder = "Interval (minutes)")
+        }
     }
 
     if (showAddRule) {
         var title by remember { mutableStateOf("") }
         var trigger by remember { mutableStateOf("") }
         var instr by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { showAddRule = false },
-            title = { Text("Add Standing Rule") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Rule Title") }, singleLine = true)
-                    OutlinedTextField(value = trigger, onValueChange = { trigger = it }, label = { Text("Trigger") }, singleLine = true)
-                    OutlinedTextField(value = instr, onValueChange = { instr = it }, label = { Text("Instruction") }, maxLines = 3)
-                }
+        AikoDialog(
+            title = "New Standing Rule",
+            onDismiss = { showAddRule = false },
+            confirmText = "Save",
+            onConfirm = {
+                vm.addRule(title, trigger, instr)
+                showAddRule = false
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    vm.addRule(title, trigger, instr)
-                    showAddRule = false
-                }) { Text("Save") }
-            },
-            dismissButton = { TextButton(onClick = { showAddRule = false }) { Text("Cancel") } },
-        )
+        ) {
+            AikoTextField(value = title, onValueChange = { title = it }, placeholder = "Rule Title")
+            AikoTextField(value = trigger, onValueChange = { trigger = it }, placeholder = "Trigger (e.g. Always / Coding)")
+            AikoTextField(value = instr, onValueChange = { instr = it }, placeholder = "Instruction", singleLine = false, minLines = 2, maxLines = 4)
+        }
     }
 
     if (showAddMemory) {
-        var cat by remember { mutableStateOf("Preference") }
+        var category by remember { mutableStateOf("Preference") }
         var title by remember { mutableStateOf("") }
         var content by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { showAddMemory = false },
-            title = { Text("Add Companion Memory") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = cat, onValueChange = { cat = it }, label = { Text("Category") }, singleLine = true)
-                    OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Title") }, singleLine = true)
-                    OutlinedTextField(value = content, onValueChange = { content = it }, label = { Text("Detail") }, maxLines = 3)
-                }
+        AikoDialog(
+            title = "Add Companion Memory",
+            onDismiss = { showAddMemory = false },
+            confirmText = "Save",
+            onConfirm = {
+                vm.addMemory(category, title, content)
+                showAddMemory = false
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    vm.addMemory(cat, title, content, true)
-                    showAddMemory = false
-                }) { Text("Save") }
-            },
-            dismissButton = { TextButton(onClick = { showAddMemory = false }) { Text("Cancel") } },
-        )
+        ) {
+            AikoTextField(value = category, onValueChange = { category = it }, placeholder = "Category")
+            AikoTextField(value = title, onValueChange = { title = it }, placeholder = "Title")
+            AikoTextField(value = content, onValueChange = { content = it }, placeholder = "Detail to remember", singleLine = false, minLines = 2, maxLines = 4)
+        }
     }
 }
