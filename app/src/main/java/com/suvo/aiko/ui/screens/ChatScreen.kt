@@ -28,6 +28,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import android.app.Activity
@@ -731,7 +736,7 @@ fun ChatMessageBubble(
                     style = MaterialTheme.typography.labelSmall,
                     color = c.textSecondary,
                     modifier = Modifier.clickable {
-                        clipboard.setText(AnnotatedString(msg.content))
+                        clipboard.setText(AnnotatedString(visibleBody.ifEmpty { msg.content }))
                         Toast.makeText(context, "Copied message", Toast.LENGTH_SHORT).show()
                     },
                 )
@@ -815,32 +820,47 @@ fun ChatMessageBubble(
                                 )
                             }
                         }
-                        Text(
-                            text = codeBody,
-                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace, lineHeight = 18.sp),
-                            color = Color(0xFFE2E8F0),
-                        )
+                        SelectionContainer {
+                            Text(
+                                text = codeBody,
+                                style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace, lineHeight = 18.sp),
+                                color = Color(0xFFE2E8F0),
+                            )
+                        }
                     }
                 } else {
-                    Text(
-                        text = clean,
-                        style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 21.sp),
-                        color = when {
-                            msg.isUser -> c.textPrimary
-                            msg.isError -> c.danger
-                            else -> c.textPrimary
-                        },
-                    )
+                    SelectionContainer {
+                        Text(
+                            text = if (msg.isUser || msg.isError) AnnotatedString(clean) else renderMarkdown(clean, c),
+                            style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
+                            color = when {
+                                msg.isUser -> c.textPrimary
+                                msg.isError -> c.danger
+                                else -> c.textPrimary
+                            },
+                        )
+                    }
                 }
             }
-            if (!msg.isUser && !msg.isError && onSpeak != null) {
+            if (!msg.isUser && !msg.isError) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     AikoCircleIconBtn(
-                        icon = Icons.AutoMirrored.Rounded.VolumeUp,
-                        contentDescription = "Speak Reply",
-                        onClick = { onSpeak(visibleBody) },
+                        icon = Icons.Rounded.ContentCopy,
+                        contentDescription = "Copy Reply",
+                        onClick = {
+                            clipboard.setText(AnnotatedString(visibleBody.ifEmpty { msg.content }))
+                            Toast.makeText(context, "Copied reply", Toast.LENGTH_SHORT).show()
+                        },
                         size = 28.dp,
                     )
+                    if (onSpeak != null) {
+                        AikoCircleIconBtn(
+                            icon = Icons.AutoMirrored.Rounded.VolumeUp,
+                            contentDescription = "Speak Reply",
+                            onClick = { onSpeak(visibleBody) },
+                            size = 28.dp,
+                        )
+                    }
                 }
             }
         }
@@ -881,5 +901,75 @@ private fun greetingText(): String {
         h < 12 -> "Good morning"
         h < 17 -> "Good afternoon"
         else -> "Good evening"
+    }
+}
+
+private fun renderMarkdown(raw: String, c: AikoPalette): AnnotatedString = buildAnnotatedString {
+    val lines = raw.lines()
+    lines.forEachIndexed { lineIdx, origLine ->
+        val line = origLine
+        val trimmed = line.trimStart()
+        when {
+            trimmed.startsWith("### ") -> {
+                withStyle(SpanStyle(fontWeight = FontWeight.Bold, fontSize = 15.sp, color = c.textPrimary)) {
+                    appendInlineMarkdown(trimmed.removePrefix("### "), c)
+                }
+            }
+            trimmed.startsWith("## ") -> {
+                withStyle(SpanStyle(fontWeight = FontWeight.Bold, fontSize = 16.sp, color = c.textPrimary)) {
+                    appendInlineMarkdown(trimmed.removePrefix("## "), c)
+                }
+            }
+            trimmed.startsWith("# ") -> {
+                withStyle(SpanStyle(fontWeight = FontWeight.Bold, fontSize = 17.sp, color = c.textPrimary)) {
+                    appendInlineMarkdown(trimmed.removePrefix("# "), c)
+                }
+            }
+            trimmed.startsWith("- ") || trimmed.startsWith("* ") -> {
+                withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = c.accent)) { append("• ") }
+                appendInlineMarkdown(trimmed.substring(2), c)
+            }
+            else -> appendInlineMarkdown(line, c)
+        }
+        if (lineIdx < lines.lastIndex) append("\n")
+    }
+}
+
+private fun AnnotatedString.Builder.appendInlineMarkdown(text: String, c: AikoPalette) {
+    var i = 0
+    val n = text.length
+    while (i < n) {
+        if (i + 1 < n && text[i] == '*' && text[i + 1] == '*') {
+            val end = text.indexOf("**", i + 2)
+            if (end > i + 2) {
+                withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = c.textPrimary)) {
+                    append(text.substring(i + 2, end))
+                }
+                i = end + 2
+                continue
+            }
+        }
+        if (text[i] == '`') {
+            val end = text.indexOf('`', i + 1)
+            if (end > i + 1) {
+                withStyle(SpanStyle(fontFamily = FontFamily.Monospace, background = c.surfacePill, color = c.accent, fontSize = 13.sp)) {
+                    append(" ${text.substring(i + 1, end)} ")
+                }
+                i = end + 1
+                continue
+            }
+        }
+        if (text[i] == '*' && (i == 0 || text[i - 1] != '*')) {
+            val end = text.indexOf('*', i + 1)
+            if (end > i + 1 && (end + 1 >= n || text[end + 1] != '*')) {
+                withStyle(SpanStyle(fontStyle = FontStyle.Italic)) {
+                    append(text.substring(i + 1, end))
+                }
+                i = end + 1
+                continue
+            }
+        }
+        append(text[i])
+        i++
     }
 }

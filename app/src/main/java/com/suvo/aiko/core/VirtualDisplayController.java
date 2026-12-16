@@ -164,6 +164,7 @@ public final class VirtualDisplayController {
 
     public synchronized void attachPreviewSurface(Context ctx, Surface previewSurface) {
         if (previewSurface == null || !previewSurface.isValid()) return;
+        Surface oldPreview = previewAttached ? activeSurface : null;
         previewAttached = true;
         if (activeDisplay == null) {
             activeSurface = previewSurface;
@@ -171,6 +172,9 @@ public final class VirtualDisplayController {
         } else {
             activeDisplay.setSurface(previewSurface);
             activeSurface = previewSurface;
+        }
+        if (oldPreview != null && oldPreview != previewSurface) {
+            try { oldPreview.release(); } catch (Throwable ignored) {}
         }
     }
 
@@ -313,19 +317,29 @@ public final class VirtualDisplayController {
             }
         } catch (Throwable ignored) {}
 
-        String out;
-        if (component != null && !component.isEmpty()) {
-            out = runShellViaShizuku("am start --display " + displayId + " -n " + shellQuote(component));
-        } else {
+        String targetComp = component;
+        if (targetComp == null || targetComp.isEmpty()) {
             String resolved = runShellViaShizuku("cmd package resolve-activity --brief " + shellQuote(pkg) + " | tail -n 1");
-            if (resolved != null && resolved.contains("/")) {
-                out = runShellViaShizuku("am start --display " + displayId + " -n " + shellQuote(resolved.trim()));
-            } else {
-                out = runShellViaShizuku("monkey -p " + shellQuote(pkg) + " -c android.intent.category.LAUNCHER 1");
+            if (resolved != null && resolved.contains("/")) targetComp = resolved.trim();
+        }
+        String out;
+        if (targetComp != null && !targetComp.isEmpty()) {
+            out = runShellViaShizuku("am start --display " + displayId + " -f 0x10008000 -n " + shellQuote(targetComp));
+            if (out != null && (out.contains("Error") || out.contains("Exception") || out.contains("SecurityException"))) {
+                // Retry without --display fallback if OEM blocks untrusted virtual display
+                String retry = runShellViaShizuku("am start --display " + displayId + " -n " + shellQuote(targetComp));
+                if (retry != null && !retry.contains("Error") && !retry.contains("Exception")) {
+                    out = retry;
+                } else {
+                    AikoStorage.get().recordAudit("VirtualDisplay", "LAUNCH_APP", pkg + " -> " + out, "FAILED");
+                    return "Virtual Display #" + displayId + " launch failed: " + out;
+                }
             }
+        } else {
+            out = runShellViaShizuku("monkey -p " + shellQuote(pkg) + " -c android.intent.category.LAUNCHER 1");
         }
         AikoStorage.get().recordAudit("VirtualDisplay", "LAUNCH_APP", pkg + " on display #" + displayId, "EXECUTED");
-        return "Launched " + pkg + " on Virtual Display #" + displayId + (out.isEmpty() ? "" : " (" + out + ")");
+        return "Launched " + pkg + " on Virtual Display #" + displayId + (out == null || out.isEmpty() ? "" : " (" + out + ")");
     }
 
     public String dispatchTap(int x, int y) {

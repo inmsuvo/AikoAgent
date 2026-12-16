@@ -1,6 +1,9 @@
 package com.suvo.aiko.ui.screens
 
 import android.content.Intent
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.Lifecycle
 import android.graphics.SurfaceTexture
 import android.view.MotionEvent
 import android.view.Surface
@@ -345,9 +348,66 @@ fun VirtualDisplayScreen(vm: AikoViewModel, onBack: () -> Unit) {
         )
         AikoDivider()
 
+        var permTick by remember { mutableIntStateOf(0) }
+        val lifecycleOwner = LocalLifecycleOwner.current
+        DisposableEffect(lifecycleOwner) {
+            val obs = LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_RESUME) {
+                    permTick++
+                    vm.refreshState()
+                }
+            }
+            lifecycleOwner.lifecycle.addObserver(obs)
+            onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
+        }
+        val overlayGranted = remember(permTick, state.floatingPreviewActive) { Settings.canDrawOverlays(context) }
+        val a11yGranted = remember(permTick, state.activeVirtualDisplayId) { AikoAccessibilityService.isConnected() }
+        val shizukuGranted = remember(permTick, state.activeVirtualDisplayId) { vd.isShizukuReady }
+        val scope = rememberCoroutineScope()
+
         Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (!shizukuGranted || !overlayGranted || !a11yGranted) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().aikoCard(c).padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text("Required Permissions", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = c.textPrimary)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                        if (!shizukuGranted) {
+                            AikoPill(bg = c.accentContainer, onClick = {
+                                if (vd.isShizukuBinderAlive) vd.requestShizukuPermission(1001)
+                                else {
+                                    runCatching {
+                                        val i = context.packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")
+                                        if (i != null) context.startActivity(i)
+                                        else Toast.makeText(context, "Install & start Shizuku app first", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            }) {
+                                Text("Grant Shizuku", style = MaterialTheme.typography.labelSmall, color = c.accent, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                            }
+                        }
+                        if (!overlayGranted) {
+                            AikoPill(bg = c.accentContainer, onClick = {
+                                runCatching {
+                                    context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
+                                }
+                            }) {
+                                Text("Grant Overlay", style = MaterialTheme.typography.labelSmall, color = c.accent, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                            }
+                        }
+                        if (!a11yGranted) {
+                            AikoPill(bg = c.accentContainer, onClick = {
+                                runCatching { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                            }) {
+                                Text("Grant A11y", style = MaterialTheme.typography.labelSmall, color = c.accent, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                            }
+                        }
+                    }
+                }
+            }
             Text(
-                text = "Display: ${if (state.activeVirtualDisplayId > 0) "#${state.activeVirtualDisplayId}" else "Idle"} · Shizuku: ${if (vd.isShizukuReady) "Ready" else "Not granted"}",
+                text = "Display: ${if (state.activeVirtualDisplayId > 0) "#${state.activeVirtualDisplayId}" else "Idle"} · Shizuku: ${if (shizukuGranted) "Ready" else "Needed"} · A11y: ${if (a11yGranted) "On" else "Off"}",
                 style = MaterialTheme.typography.labelMedium,
                 color = c.textSecondary,
             )
@@ -378,6 +438,7 @@ fun VirtualDisplayScreen(vm: AikoViewModel, onBack: () -> Unit) {
                         modifier = Modifier.fillMaxSize(),
                         factory = { ctx ->
                             TextureView(ctx).apply {
+                                isOpaque = false
                                 surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                                     override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
                                         vd.attachPreviewSurface(ctx, Surface(st))
@@ -463,7 +524,10 @@ fun VirtualDisplayScreen(vm: AikoViewModel, onBack: () -> Unit) {
                         } else {
                             val started = FloatingPreviewService.start(context, "Virtual Display #$vdId")
                             if (!started) {
-                                Toast.makeText(context, "Grant Display Over Other Apps permission first", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, "Enable 'Display over other apps' for Aiko", Toast.LENGTH_SHORT).show()
+                                runCatching {
+                                    context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
+                                }
                             }
                         }
                     }

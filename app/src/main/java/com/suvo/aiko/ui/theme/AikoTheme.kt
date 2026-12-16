@@ -207,8 +207,8 @@ private fun buildPalette(dark: Boolean, style: UiStyle): AikoPalette {
                 danger = Color(0xFFEF4444),
                 dangerContainer = Color(0xFF2D1214),
                 success = Color(0xFF22C55E),
-                cardRadius = 10.dp,
-                pillRadius = 8.dp,
+                cardRadius = 18.dp,
+                pillRadius = 999.dp,
             )
         } else {
             AikoPalette(
@@ -233,8 +233,8 @@ private fun buildPalette(dark: Boolean, style: UiStyle): AikoPalette {
                 danger = Color(0xFFDC2626),
                 dangerContainer = Color(0xFFFEE2E2),
                 success = Color(0xFF16A34A),
-                cardRadius = 10.dp,
-                pillRadius = 8.dp,
+                cardRadius = 18.dp,
+                pillRadius = 999.dp,
             )
         }
     }
@@ -483,8 +483,8 @@ fun AikoSegmentedTabs(
     modifier: Modifier = Modifier,
 ) {
     val c = LocalAikoPalette.current
-    val outerRadius = if (c.style == UiStyle.FLAT_MINIMAL) 10.dp else 16.dp
-    val innerRadius = if (c.style == UiStyle.FLAT_MINIMAL) 7.dp else 12.dp
+    val outerRadius = 16.dp
+    val innerRadius = 12.dp
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -542,7 +542,7 @@ fun AikoTextField(
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val c = LocalAikoPalette.current
-    val shape = RoundedCornerShape(if (c.style == UiStyle.FLAT_MINIMAL) 8.dp else 14.dp)
+    val shape = RoundedCornerShape(14.dp)
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -772,7 +772,7 @@ fun AikoCircleIconBtn(
 ) {
     val c = LocalAikoPalette.current
     val inter = remember { MutableInteractionSource() }
-    val shape = if (c.style == UiStyle.FLAT_MINIMAL) RoundedCornerShape(10.dp) else CircleShape
+    val shape = CircleShape
     val borderMod = when (c.style) {
         UiStyle.LIQUID_GLASS -> Modifier.border(0.8.dp, Brush.verticalGradient(listOf(c.glassBorderTop, c.glassBorderBottom)), shape)
         UiStyle.FLAT_MINIMAL -> Modifier.border(1.dp, c.hairline, shape)
@@ -832,8 +832,8 @@ fun AikoBottomDock(
     backdrop: Backdrop? = null,
 ) {
     val c = LocalAikoPalette.current
-    val dockShape = RoundedCornerShape(if (c.style == UiStyle.FLAT_MINIMAL) 12.dp else 28.dp)
-    val itemShape = RoundedCornerShape(if (c.style == UiStyle.FLAT_MINIMAL) 8.dp else 999.dp)
+    val dockShape = RoundedCornerShape(28.dp)
+    val itemShape = RoundedCornerShape(999.dp)
     Box(
         modifier = Modifier
             .fillMaxWidth()
