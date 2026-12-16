@@ -383,7 +383,7 @@ fun BriefScreen(
             onDismiss = { showAddMemory = false },
             confirmText = "Save",
             onConfirm = {
-                vm.addMemory(category, title, content)
+                vm.addMemory(category, title, content, false)
                 showAddMemory = false
             },
         ) {
