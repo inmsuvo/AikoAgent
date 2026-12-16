@@ -58,6 +58,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.suvo.aiko.core.AikoModels.*
 import com.suvo.aiko.ui.AikoViewModel
+import com.suvo.aiko.ui.LiveToolStep
+import org.json.JSONArray
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.suvo.aiko.ui.theme.*
@@ -218,6 +220,52 @@ fun ChatScreen(
             },
         )
 
+        val activeModelLabel = remember(state.llmConfigs, state.activeConfigId) {
+            val cfg = state.llmConfigs.firstOrNull { it.id == state.activeConfigId } ?: state.llmConfigs.firstOrNull()
+            cfg?.model?.ifBlank { cfg.name } ?: "No API Model"
+        }
+        val modeLabel = when (state.agentMode) {
+            AgentMode.PLAN -> "Plan"
+            AgentMode.ACCEPT_EDITS -> "Edits"
+            AgentMode.AUTO -> "Auto"
+            AgentMode.ACT -> "Act"
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                text = "$activeModelLabel · $modeLabel",
+                style = MaterialTheme.typography.labelSmall,
+                color = c.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (state.deepThinkEnabled) {
+                Text("Think", style = MaterialTheme.typography.labelSmall, color = c.accent, fontWeight = FontWeight.Medium)
+            }
+            if (state.deepSearchEnabled) {
+                Text("Web", style = MaterialTheme.typography.labelSmall, color = c.accent, fontWeight = FontWeight.Medium)
+            }
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(if (state.activeVirtualDisplayId > 0) c.accentContainer else c.surfacePill)
+                    .clickable(onClick = onOpenVirtualDisplay)
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
+            ) {
+                Text(
+                    text = if (state.activeVirtualDisplayId > 0) "VD #${state.activeVirtualDisplayId}" else "VD Off",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (state.activeVirtualDisplayId > 0) c.accent else c.textSecondary,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
+        }
         val chatBackdrop = rememberLayerBackdrop()
         Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
         if (messages.isEmpty() && !state.isChatRunning) {
@@ -270,67 +318,67 @@ fun ChatScreen(
                 items(messages, key = { it.id }) { msg ->
                     ChatMessageBubble(msg, onSpeak = { text -> tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, msg.id) }, onPreviewArtifact = { lang, code -> previewArtifactHtml = lang to code })
                 }
-                if (state.activeToolLabel.isNotBlank()) {
-                    item(key = "tool_pill") {
-                        Row(
+                if (state.isChatRunning) {
+                    item(key = "live_agent_trace") {
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .clickable(onClick = onOpenVirtualDisplay)
-                                .padding(vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                .aikoCard(c)
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Box(
-                                modifier = Modifier.size(26.dp).clip(CircleShape).background(c.surfacePill),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(Icons.Rounded.PhoneAndroid, contentDescription = null, tint = c.textSecondary, modifier = Modifier.size(14.dp))
-                            }
-                            Text(
-                                text = "Phone Use · ${state.activeToolLabel}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = c.textSecondary,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Icon(Icons.Rounded.ChevronRight, contentDescription = "Open Virtual Display", tint = c.textSecondary, modifier = Modifier.size(18.dp))
-                        }
-                    }
-                }
-                if (state.isChatRunning) {
-                    item(key = "thinking") {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(
+                                modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.padding(vertical = 2.dp),
                             ) {
                                 CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = c.accent)
                                 Text(
-                                    if (state.streamingText.isBlank()) "Aiko is thinking…" else "Streaming…",
+                                    text = when {
+                                        state.activeToolLabel.isNotBlank() -> "Using ${state.activeToolLabel}"
+                                        state.streamingText.isNotBlank() -> "Writing reply…"
+                                        else -> "Thinking with $activeModelLabel…"
+                                    },
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = c.textSecondary,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = c.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
                                 )
+                                if (state.activeVirtualDisplayId > 0) {
+                                    Text(
+                                        "Live VD ↗",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = c.accent,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.clickable(onClick = onOpenVirtualDisplay),
+                                    )
+                                }
+                            }
+                            if (state.liveToolSteps.isNotEmpty()) {
+                                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    state.liveToolSteps.forEach { step ->
+                                        ToolStepRow(step, c)
+                                    }
+                                }
                             }
                             if (state.streamingText.isNotBlank()) {
-                                Box(
-                                    modifier = Modifier
-                                        .widthIn(max = 310.dp)
-                                        .clip(RoundedCornerShape(18.dp))
-                                        .background(c.surface)
-                                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                                ) {
-                                    val cleanStream = remember(state.streamingText) {
-                                        var s = state.streamingText
-                                        s = Regex("<(?:think|thought)>[\\s\\S]*?</(?:think|thought)>", RegexOption.IGNORE_CASE).replace(s, "")
-                                        val openIdx = Regex("<(?:think|thought)>", RegexOption.IGNORE_CASE).find(s)?.range?.first
-                                        if (openIdx != null) s = s.substring(0, openIdx)
-                                        s.trim()
-                                    }
+                                val cleanStream = remember(state.streamingText) {
+                                    var s = state.streamingText
+                                    s = Regex("<(?:think|thought)>[\\s\\S]*?</(?:think|thought)>", RegexOption.IGNORE_CASE).replace(s, "")
+                                    val openIdx = Regex("<(?:think|thought)>", RegexOption.IGNORE_CASE).find(s)?.range?.first
+                                    if (openIdx != null) s = s.substring(0, openIdx)
+                                    s = Regex("```tool[\\s\\S]*?```").replace(s, "")
+                                    val openTool = s.indexOf("```tool")
+                                    if (openTool >= 0) s = s.substring(0, openTool)
+                                    s.trim()
+                                }
+                                if (cleanStream.isNotEmpty()) {
                                     Text(
-                                        text = cleanStream.ifEmpty { "Thinking…" },
+                                        text = renderMarkdown(cleanStream, c),
                                         style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 21.sp),
-                                        color = if (cleanStream.isEmpty()) c.textSecondary else c.textPrimary,
+                                        color = c.textPrimary,
                                     )
                                 }
                             }
@@ -692,27 +740,51 @@ fun ChatMessageBubble(
     val c = LocalAikoPalette.current
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
-    val parsedThought = remember(msg.content) {
-        if (msg.isUser) Pair("", msg.content)
+    val parsedPayload = remember(msg.content) {
+        if (msg.isUser) Triple(emptyList<LiveToolStep>(), "", msg.content)
         else {
+            var working = msg.content
+            val steps = mutableListOf<LiveToolStep>()
+            val stepsRegex = Regex("<aiko_steps>([\\s\\S]*?)</aiko_steps>")
+            val sm = stepsRegex.find(working)
+            if (sm != null) {
+                runCatching {
+                    val arr = JSONArray(sm.groupValues[1])
+                    for (idx in 0 until arr.length()) {
+                        val o = arr.getJSONObject(idx)
+                        steps.add(
+                            LiveToolStep(
+                                tool = o.optString("tool", "tool"),
+                                summary = o.optString("args", ""),
+                                status = o.optString("status", "ok"),
+                                result = o.optString("result", ""),
+                                durationMs = o.optLong("ms", 0L),
+                            )
+                        )
+                    }
+                }
+                working = stepsRegex.replace(working, "").trim()
+            }
             val closedRegex = Regex("<(?:think|thought)>([\\s\\S]*?)</(?:think|thought)>", RegexOption.IGNORE_CASE)
-            val allClosed = closedRegex.findAll(msg.content).toList()
+            val allClosed = closedRegex.findAll(working).toList()
             if (allClosed.isNotEmpty()) {
                 val t = allClosed.joinToString("\n\n") { it.groupValues[1].trim() }.trim()
-                val body = closedRegex.replace(msg.content, "").trim()
-                Pair(t, body)
+                val body = closedRegex.replace(working, "").trim()
+                Triple(steps, t, body)
             } else {
-                val openMatch = Regex("<(?:think|thought)>([\\s\\S]*)$", RegexOption.IGNORE_CASE).find(msg.content)
+                val openMatch = Regex("<(?:think|thought)>([\\s\\S]*)$", RegexOption.IGNORE_CASE).find(working)
                 if (openMatch != null) {
-                    Pair(openMatch.groupValues[1].trim(), msg.content.substring(0, openMatch.range.first).trim())
+                    Triple(steps, openMatch.groupValues[1].trim(), working.substring(0, openMatch.range.first).trim())
                 } else {
-                    Pair("", msg.content)
+                    Triple(steps, "", working)
                 }
             }
         }
     }
-    val thoughtText = parsedThought.first
-    val visibleBody = parsedThought.second
+    val usedSteps = parsedPayload.first
+    val thoughtText = parsedPayload.second
+    val visibleBody = parsedPayload.third
+    var showSteps by remember(msg.id) { mutableStateOf(false) }
     var showThought by remember(msg.id) { mutableStateOf(false) }
     val parts = remember(visibleBody) { visibleBody.split("```") }
 
@@ -761,6 +833,47 @@ fun ChatMessageBubble(
             modifier = bubbleMod,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            if (usedSteps.isNotEmpty()) {
+                val toolsPreview = remember(usedSteps) {
+                    usedSteps.map { it.tool }.distinct().take(3).joinToString(", ")
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aikoCard(c)
+                        .clickable { showSteps = !showSteps }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = "Used ${usedSteps.size} ${if (usedSteps.size == 1) "tool" else "tools"} · $toolsPreview",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = c.accent,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = if (showSteps) "Hide ▴" else "Details ▾",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = c.textSecondary,
+                        )
+                    }
+                    if (showSteps) {
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            usedSteps.forEach { step ->
+                                ToolStepRow(step, c)
+                            }
+                        }
+                    }
+                }
+            }
             if (thoughtText.isNotEmpty()) {
                 Column(
                     modifier = Modifier
@@ -971,5 +1084,69 @@ private fun AnnotatedString.Builder.appendInlineMarkdown(text: String, c: AikoPa
         }
         append(text[i])
         i++
+    }
+}
+
+@Composable
+private fun ToolStepRow(step: LiveToolStep, c: AikoPalette) {
+    val dotColor = when (step.status) {
+        "running" -> c.accent
+        "blocked" -> Color(0xFFF59E0B)
+        "error" -> c.danger
+        else -> c.success
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(c.surfacePill.copy(alpha = 0.65f))
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (step.status == "running") {
+                CircularProgressIndicator(modifier = Modifier.size(10.dp), strokeWidth = 1.5.dp, color = c.accent)
+            } else {
+                Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(dotColor))
+            }
+            Text(
+                text = step.tool,
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                fontWeight = FontWeight.SemiBold,
+                color = c.textPrimary,
+            )
+            if (step.summary.isNotBlank()) {
+                Text(
+                    text = step.summary,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = c.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+            } else {
+                Spacer(Modifier.weight(1f))
+            }
+            if (step.durationMs > 0L) {
+                Text(
+                    text = "${step.durationMs}ms",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = c.textSecondary,
+                )
+            }
+        }
+        if (step.result.isNotBlank()) {
+            Text(
+                text = step.result,
+                style = MaterialTheme.typography.labelSmall,
+                color = if (step.status == "error" || step.status == "blocked") dotColor else c.textSecondary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }

@@ -34,7 +34,7 @@ import java.util.concurrent.TimeUnit;
 public final class VirtualDisplayController {
     public static final int VD_WIDTH = 720;
     public static final int VD_HEIGHT = 1280;
-    public static final int VD_DPI = 320;
+    public static final int VD_DPI = 280;
 
     private static volatile VirtualDisplayController instance;
     private VirtualDisplay activeDisplay;
@@ -172,6 +172,7 @@ public final class VirtualDisplayController {
         } else {
             activeDisplay.setSurface(previewSurface);
             activeSurface = previewSurface;
+            try { activeDisplay.resize(currentWidth, currentHeight, VD_DPI); } catch (Throwable ignored) {}
         }
         if (oldPreview != null && oldPreview != previewSurface) {
             try { oldPreview.release(); } catch (Throwable ignored) {}

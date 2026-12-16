@@ -421,9 +421,32 @@ fun VirtualDisplayScreen(vm: AikoViewModel, onBack: () -> Unit) {
                         .padding(10.dp),
                     contentAlignment = Alignment.Center,
                 ) {
+                    if (state.floatingPreviewActive) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color(0xFF0A0D14))
+                                .padding(vertical = 22.dp, horizontal = 16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Text(
+                                "Live in Floating Preview (Display #${state.activeVirtualDisplayId})",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Color(0xFFE2E8F0),
+                            )
+                            AikoPill(bg = c.accentContainer, onClick = {
+                                FloatingPreviewService.stop(context)
+                                vm.refreshState()
+                            }) {
+                                Text("Bring Preview Back Here", style = MaterialTheme.typography.labelSmall, color = c.accent, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+                            }
+                        }
+                    } else {
                     Box(
                         modifier = Modifier
-                            .height(240.dp)
+                            .height(280.dp)
                             .aspectRatio(vdRatio)
                             .clip(RoundedCornerShape(14.dp))
                             .background(Color(0xFF0A0D14)),
@@ -433,6 +456,7 @@ fun VirtualDisplayScreen(vm: AikoViewModel, onBack: () -> Unit) {
                             "Virtual Display #${state.activeVirtualDisplayId}\nTap an app below to launch",
                             style = MaterialTheme.typography.labelSmall,
                             color = Color(0xFF94A3B8),
+                            textAlign = TextAlign.Center,
                         )
                         AndroidView(
                         modifier = Modifier.fillMaxSize(),
@@ -441,9 +465,14 @@ fun VirtualDisplayScreen(vm: AikoViewModel, onBack: () -> Unit) {
                                 isOpaque = false
                                 surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                                     override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
+                                        st.setDefaultBufferSize(vd.currentWidth, vd.currentHeight)
+                                        setTransform(android.graphics.Matrix())
                                         vd.attachPreviewSurface(ctx, Surface(st))
                                     }
-                                    override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) {}
+                                    override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) {
+                                        st.setDefaultBufferSize(vd.currentWidth, vd.currentHeight)
+                                        setTransform(android.graphics.Matrix())
+                                    }
                                     override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
                                         vd.detachPreviewSurface()
                                         return true
@@ -477,6 +506,7 @@ fun VirtualDisplayScreen(vm: AikoViewModel, onBack: () -> Unit) {
                             }
                         },
                     )
+                    }
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

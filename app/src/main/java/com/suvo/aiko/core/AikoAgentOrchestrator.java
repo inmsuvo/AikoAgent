@@ -29,6 +29,7 @@ public final class AikoAgentOrchestrator {
     public interface TurnCallbacks {
         void onStreamDelta(String accumulatedText);
         void onToolStatus(String toolLabel);
+        default void onToolStep(String toolName, String summary, String status, String resultPreview, long durationMs) {}
         CompletableFuture<Boolean> requestApproval(ApprovalRequest request);
         default CompletableFuture<String> requestUserQuestion(UserQuestionRequest request) { return null; }
     }
@@ -288,6 +289,7 @@ public final class AikoAgentOrchestrator {
         String currentPrompt = expandContextReferences(appContext, bot.name, userPrompt);
         String pendingVisionJpeg = initialImageB64;
         String finalReply = "";
+        JSONArray executedSteps = new JSONArray();
 
         try {
             String sys = buildSystemPrompt(appContext, bot, currentPrompt);
@@ -325,7 +327,12 @@ public final class AikoAgentOrchestrator {
                 StringBuilder callSummary = new StringBuilder();
                 for (LlmClient.NativeToolCall call : callsToRun) {
                     String toolName = call.name;
-                    if (callbacks != null && depth == 0) callbacks.onToolStatus("Running: " + toolName);
+                    String argPreview = summarizeToolArgs(call.arguments);
+                    long t0 = System.currentTimeMillis();
+                    if (callbacks != null && depth == 0) {
+                        callbacks.onToolStatus(argPreview.isEmpty() ? toolName : (toolName + " · " + argPreview));
+                        callbacks.onToolStep(toolName, argPreview, "running", "", 0L);
+                    }
                     String observation;
                     if ("capture_screen".equals(toolName)) {
                         String b64 = VirtualDisplayController.get().captureScreenBase64Jpeg(appContext);
@@ -337,6 +344,27 @@ public final class AikoAgentOrchestrator {
                         }
                     } else {
                         observation = executeToolWithGuardrails(appContext, bot, toolName, call.arguments, callbacks, cancelled, depth);
+                    }
+                    long durMs = Math.max(1L, System.currentTimeMillis() - t0);
+                    String obsLow = observation == null ? "" : observation.toLowerCase();
+                    String stepStatus = (obsLow.startsWith("blocked") || obsLow.startsWith("denied"))
+                        ? "blocked"
+                        : ((obsLow.startsWith("error") || obsLow.contains("failed") || obsLow.contains("unavailable")) ? "error" : "ok");
+                    String obsShort = observation == null ? "" : observation.replace("\n", " ").trim();
+                    if (obsShort.length() > 140) obsShort = obsShort.substring(0, 140) + "…";
+                    if (depth == 0) {
+                        try {
+                            JSONObject stepObj = new JSONObject();
+                            stepObj.put("tool", toolName);
+                            stepObj.put("args", argPreview);
+                            stepObj.put("status", stepStatus);
+                            stepObj.put("result", obsShort);
+                            stepObj.put("ms", durMs);
+                            executedSteps.put(stepObj);
+                        } catch (Throwable ignored) {}
+                        if (callbacks != null) {
+                            callbacks.onToolStep(toolName, argPreview, stepStatus, obsShort, durMs);
+                        }
                     }
                     obsBundle.append("[Tool Observation: ").append(toolName).append("]\n").append(observation).append("\n\n");
                     callSummary.append("Called ").append(toolName).append("(").append(call.arguments.toString()).append(")\n");
@@ -357,10 +385,14 @@ public final class AikoAgentOrchestrator {
             if (depth == 0) {
                 autoDistillCompanionMemoryAsync(store, cfg, userPrompt, finalReply);
             }
+            String bodyOut = finalReply.isEmpty() ? "(Empty response)" : finalReply;
+            if (depth == 0 && executedSteps.length() > 0) {
+                bodyOut = "<aiko_steps>" + executedSteps.toString() + "</aiko_steps>\n" + bodyOut;
+            }
             return new ChatMessage(
                 "msg_" + UUID.randomUUID().toString().substring(0, 8),
                 bot.id, bot.name, bot.handle, false,
-                finalReply.isEmpty() ? "(Empty response)" : finalReply,
+                bodyOut,
                 bot.accentHex, false, System.currentTimeMillis()
             );
         } catch (Throwable t) {
@@ -371,6 +403,26 @@ public final class AikoAgentOrchestrator {
                 bot.accentHex, true, System.currentTimeMillis()
             );
         }
+    }
+
+    private static String summarizeToolArgs(JSONObject args) {
+        if (args == null || args.length() == 0) return "";
+        String[] keys = new String[]{"package", "query", "text", "url", "cmd", "path", "title", "direction", "keycode"};
+        StringBuilder sb = new StringBuilder();
+        for (String k : keys) {
+            if (args.has(k)) {
+                String v = String.valueOf(args.opt(k)).replace("\n", " ").trim();
+                if (!v.isEmpty()) {
+                    if (v.length() > 42) v = v.substring(0, 42) + "…";
+                    if (sb.length() > 0) sb.append(", ");
+                    sb.append(v);
+                }
+            }
+        }
+        if (sb.length() == 0 && args.has("x") && args.has("y")) {
+            sb.append("(").append(args.optInt("x")).append(",").append(args.optInt("y")).append(")");
+        }
+        return sb.toString();
     }
 
     private String evaluateHooks(String phase, BotProfile bot, String toolName, String argsRaw) {

@@ -8,6 +8,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.graphics.Color;
+import android.graphics.Matrix;
 import android.graphics.PixelFormat;
 import android.graphics.SurfaceTexture;
 import android.graphics.drawable.GradientDrawable;
@@ -94,8 +95,12 @@ public class FloatingPreviewService extends Service {
         if (wm == null) return;
 
         float density = getResources().getDisplayMetrics().density;
-        int pipW = (int) (192 * density);
-        int pipH = (int) (312 * density);
+        VirtualDisplayController vdRef = VirtualDisplayController.get();
+        int vdW = Math.max(1, vdRef.getCurrentWidth());
+        int vdH = Math.max(1, vdRef.getCurrentHeight());
+        boolean land = vdW > vdH;
+        int pipW = (int) ((land ? 288 : 180) * density);
+        int pipH = Math.max(1, (int) Math.round((double) pipW * vdH / vdW));
 
         LinearLayout container = new LinearLayout(this);
         container.setOrientation(LinearLayout.VERTICAL);
@@ -137,14 +142,21 @@ public class FloatingPreviewService extends Service {
 
         // Live Virtual Display TextureView mirror with both tap AND swipe forwarding
         TextureView tv = new TextureView(this);
+        tv.setOpaque(false);
         tv.setLayoutParams(new LinearLayout.LayoutParams(pipW, pipH));
         VirtualDisplayController vd = VirtualDisplayController.get();
         tv.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
             @Override
             public void onSurfaceTextureAvailable(SurfaceTexture st, int w, int h) {
+                st.setDefaultBufferSize(vd.getCurrentWidth(), vd.getCurrentHeight());
+                tv.setTransform(new Matrix());
                 vd.attachPreviewSurface(FloatingPreviewService.this, new Surface(st));
             }
-            @Override public void onSurfaceTextureSizeChanged(SurfaceTexture st, int w, int h) {}
+            @Override
+            public void onSurfaceTextureSizeChanged(SurfaceTexture st, int w, int h) {
+                st.setDefaultBufferSize(vd.getCurrentWidth(), vd.getCurrentHeight());
+                tv.setTransform(new Matrix());
+            }
             @Override
             public boolean onSurfaceTextureDestroyed(SurfaceTexture st) {
                 vd.detachPreviewSurface();

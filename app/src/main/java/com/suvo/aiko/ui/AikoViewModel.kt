@@ -13,6 +13,14 @@ import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.atomic.AtomicBoolean
 
+data class LiveToolStep(
+    val tool: String,
+    val summary: String,
+    val status: String,
+    val result: String,
+    val durationMs: Long,
+)
+
 data class AikoUiState(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val uiStyle: UiStyle = UiStyle.LIQUID_GLASS,
@@ -52,6 +60,7 @@ data class AikoUiState(
     val isGroupRunning: Boolean = false,
     val streamingText: String = "",
     val activeToolLabel: String = "",
+    val liveToolSteps: List<LiveToolStep> = emptyList(),
     val isBriefGenerating: Boolean = false,
     val pendingApproval: ApprovalRequest? = null,
     val isRecordingDemo: Boolean = false,
@@ -162,6 +171,18 @@ class AikoViewModel(application: Application) : AndroidViewModel(application) {
             override fun onToolStatus(toolLabel: String) {
                 _state.update { it.copy(activeToolLabel = toolLabel) }
             }
+            override fun onToolStep(toolName: String, summary: String, status: String, resultPreview: String, durationMs: Long) {
+                _state.update { cur ->
+                    val list = cur.liveToolSteps.toMutableList()
+                    val step = LiveToolStep(toolName, summary, status, resultPreview, durationMs)
+                    if (status != "running" && list.isNotEmpty() && list.last().tool == toolName && list.last().status == "running") {
+                        list[list.lastIndex] = step
+                    } else {
+                        list.add(step)
+                    }
+                    cur.copy(liveToolSteps = list)
+                }
+            }
             override fun requestApproval(request: ApprovalRequest): CompletableFuture<Boolean> {
                 val fut = CompletableFuture<Boolean>()
                 approvalFuture = fut
@@ -192,7 +213,7 @@ class AikoViewModel(application: Application) : AndroidViewModel(application) {
             )
         )
         chatCancelFlag = AtomicBoolean(false)
-        _state.update { it.copy(isChatRunning = true, streamingText = "", activeToolLabel = "") }
+        _state.update { it.copy(isChatRunning = true, streamingText = "", activeToolLabel = "", liveToolSteps = emptyList()) }
         refreshState()
 
         activeChatJob = viewModelScope.launch(Dispatchers.IO) {
@@ -214,7 +235,7 @@ class AikoViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 )
             } finally {
-                _state.update { it.copy(isChatRunning = false, streamingText = "", activeToolLabel = "", pendingApproval = null, pendingQuestion = null) }
+                _state.update { it.copy(isChatRunning = false, streamingText = "", activeToolLabel = "", liveToolSteps = emptyList(), pendingApproval = null, pendingQuestion = null) }
                 refreshState()
             }
         }
@@ -226,7 +247,7 @@ class AikoViewModel(application: Application) : AndroidViewModel(application) {
         resolveUserQuestion("Cancelled")
         activeChatJob?.cancel()
         activeChatJob = null
-        _state.update { it.copy(isChatRunning = false, streamingText = "", activeToolLabel = "", pendingApproval = null, pendingQuestion = null) }
+        _state.update { it.copy(isChatRunning = false, streamingText = "", activeToolLabel = "", liveToolSteps = emptyList(), pendingApproval = null, pendingQuestion = null) }
     }
 
     fun clearDm(botId: String) {
@@ -250,7 +271,7 @@ class AikoViewModel(application: Application) : AndroidViewModel(application) {
             )
         )
         groupCancelFlag = AtomicBoolean(false)
-        _state.update { it.copy(isGroupRunning = true, streamingText = "", activeToolLabel = "") }
+        _state.update { it.copy(isGroupRunning = true, streamingText = "", activeToolLabel = "", liveToolSteps = emptyList()) }
         refreshState()
 
         activeGroupJob = viewModelScope.launch(Dispatchers.IO) {
@@ -280,7 +301,7 @@ class AikoViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 )
             } finally {
-                _state.update { it.copy(isGroupRunning = false, streamingText = "", activeToolLabel = "", pendingApproval = null, pendingQuestion = null) }
+                _state.update { it.copy(isGroupRunning = false, streamingText = "", activeToolLabel = "", liveToolSteps = emptyList(), pendingApproval = null, pendingQuestion = null) }
                 refreshState()
             }
         }
@@ -292,7 +313,7 @@ class AikoViewModel(application: Application) : AndroidViewModel(application) {
         resolveUserQuestion("Cancelled")
         activeGroupJob?.cancel()
         activeGroupJob = null
-        _state.update { it.copy(isGroupRunning = false, streamingText = "", activeToolLabel = "", pendingApproval = null, pendingQuestion = null) }
+        _state.update { it.copy(isGroupRunning = false, streamingText = "", activeToolLabel = "", liveToolSteps = emptyList(), pendingApproval = null, pendingQuestion = null) }
     }
 
     fun clearGroup(groupId: String) {
