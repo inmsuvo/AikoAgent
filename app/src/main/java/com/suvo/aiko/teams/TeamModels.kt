@@ -370,3 +370,8 @@ data class Routine(
     val stats: String = "{}",
     val createdAt: Long = System.currentTimeMillis()
 )
+
+internal data class TeamChatList(
+    val chats: List<TeamChat> = emptyList(),
+    val unread: Map<String, Int> = emptyMap()
+)
