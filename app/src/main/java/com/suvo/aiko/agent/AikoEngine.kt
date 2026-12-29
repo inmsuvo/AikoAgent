@@ -43,7 +43,9 @@ import com.suvo.aiko.files.Workspace
 import com.suvo.aiko.terminal.ExecResult
 import com.suvo.aiko.terminal.LocalShellBackend
 import com.suvo.aiko.tools.AikoBuiltinTools
+import com.suvo.aiko.notes.NotesRepository
 import com.suvo.aiko.tools.AikoDeviceTools
+import com.suvo.aiko.tools.AikoNotesTools
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -135,7 +137,9 @@ object AikoEngine {
 
             toolRegistry = ToolRegistry()
             AikoBuiltinTools.registerAll(toolRegistry, memoryStore, settings)
+            NotesRepository.init(appCtx)
             AikoDeviceTools.registerAll(toolRegistry, appCtx, shizuku, localShell, workspace)
+            AikoNotesTools.registerAll(toolRegistry)
 
             approvalPolicy = ApprovalPolicy()
             settings.applyTo(approvalPolicy)

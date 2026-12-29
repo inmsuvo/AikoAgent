@@ -57,6 +57,8 @@ import com.suvo.aiko.crash.AikoCrashHandler
 import com.suvo.aiko.data.AikoPrefs
 import com.suvo.aiko.data.AikoSettingsState
 import com.suvo.aiko.data.ThemeMode
+import com.suvo.aiko.notes.NoteKind
+import com.suvo.aiko.notes.NotesRepository
 import kotlinx.coroutines.launch
 
 @Composable
@@ -355,6 +357,9 @@ fun AikoLabHubScreen() {
 @Composable
 fun AikoAutomateHubScreen() {
     val engine by AikoEngine.state.collectAsState()
+    val notes by NotesRepository.notes.collectAsState()
+    var noteTitle by rememberSaveable { mutableStateOf("") }
+    var noteBody by rememberSaveable { mutableStateOf("") }
 
     Column(
         modifier = Modifier
@@ -369,11 +374,86 @@ fun AikoAutomateHubScreen() {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Tasks & Memory",
+                text = "Tasks, Notes & Memory",
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold
             )
             OutlinedButton(onClick = { AikoEngine.refreshAll() }) { Text("Refresh") }
+        }
+
+        // Persistent Notes card (Repo 3 NotesRepository)
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "Notes (${notes.size})",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                OutlinedTextField(
+                    value = noteTitle,
+                    onValueChange = { noteTitle = it },
+                    label = { Text("Note title") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = noteBody,
+                    onValueChange = { noteBody = it },
+                    label = { Text("Note text") },
+                    maxLines = 3,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Button(
+                    enabled = noteTitle.isNotBlank() || noteBody.isNotBlank(),
+                    onClick = {
+                        NotesRepository.create(
+                            kind = NoteKind.NOTE,
+                            title = noteTitle.trim(),
+                            text = noteBody.trim()
+                        )
+                        noteTitle = ""
+                        noteBody = ""
+                    }
+                ) { Text("Save Note") }
+
+                notes.take(15).forEach { note ->
+                    HorizontalDivider()
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text(
+                                text = (if (note.pinned) "[Pinned] " else "") + note.title.ifBlank { "Untitled" },
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Medium
+                            )
+                            if (note.text.isNotBlank()) {
+                                Text(
+                                    text = note.text,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Row {
+                            TextButton(onClick = {
+                                NotesRepository.update(note.id) { it.copy(pinned = !it.pinned) }
+                            }) { Text(if (note.pinned) "Unpin" else "Pin") }
+                            TextButton(onClick = { NotesRepository.delete(note.id) }) {
+                                Text("Delete")
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         Text(
