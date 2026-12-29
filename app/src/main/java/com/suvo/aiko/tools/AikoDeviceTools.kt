@@ -12,6 +12,7 @@ import com.suvo.aiko.device.accessibility.AgentAccessibilityService
 import com.suvo.aiko.screen.DisplayNodeExtractor
 import com.suvo.aiko.screen.DisplayNodeTable
 import com.suvo.aiko.screen.TreeFormatter
+import com.suvo.aiko.runtime.EditEngine
 import com.suvo.aiko.device.accessibility.ScreenActions
 import com.suvo.aiko.device.accessibility.ScreenReader
 import com.suvo.aiko.device.shizuku.ShizukuManager
@@ -42,6 +43,7 @@ object AikoDeviceTools {
         registry.register(listAppsTool(ctx))
         registry.register(openAppTool(ctx))
         registry.register(semanticScreenTreeTool(ctx))
+        registry.register(fileEditTool(workspace))
     }
 
     private fun screenReadTool(ctx: Context): Tool = object : Tool {
@@ -401,6 +403,41 @@ object AikoDeviceTools {
                 depthExceeded = extracted.depthExceeded
             )
             return ToolResult.ok(yaml, J.obj("version", version, "nodeCount", extracted.nodes.size, "package", pkg))
+        }
+    }
+
+    private fun fileEditTool(workspace: Workspace): Tool = object : Tool {
+        override fun spec(): ToolSpec = ToolSpec.builder("file_edit")
+            .description("Applies a surgical text replacement to a workspace file using exact or fuzzy whitespace-normalized matching, returning a unified diff.")
+            .schema(
+                """{"type":"object","properties":{
+                    "path":{"type":"string","description":"Relative path inside workspace"},
+                    "oldText":{"type":"string","description":"Exact or near-exact block to replace"},
+                    "newText":{"type":"string","description":"Replacement text"}
+                },"required":["path","oldText","newText"]}"""
+            )
+            .risk(RiskLevel.MEDIUM)
+            .build()
+
+        override fun execute(inv: ToolInvocation): ToolResult {
+            val rel = inv.str("path").trim()
+            val oldText = inv.str("oldText")
+            val newText = inv.str("newText")
+            if (rel.isEmpty()) return ToolResult.fail("path is required")
+            val file = workspace.resolve(rel)
+            if (!file.exists() || !file.isFile) return ToolResult.fail("File not found: $rel")
+            return try {
+                val original = EditEngine.normalizeToLF(file.readText(Charsets.UTF_8))
+                val applied = EditEngine.apply(original, listOf(EditEngine.Edit(oldText, newText)), rel)
+                file.writeText(applied.newContent, Charsets.UTF_8)
+                val diff = EditEngine.displayDiff(applied)
+                ToolResult.ok("Edited $rel:
+$diff", J.obj("path", rel, "replacements", applied.replacements.size))
+            } catch (e: EditEngine.EditFailure) {
+                ToolResult.fail("${e.code}: ${e.message}")
+            } catch (t: Throwable) {
+                ToolResult.fail("Edit failed: ${t.message}")
+            }
         }
     }
 }

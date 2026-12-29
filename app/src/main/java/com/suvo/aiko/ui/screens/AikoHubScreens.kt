@@ -128,6 +128,20 @@ fun AikoControlHubScreen(onRequestNotifications: () -> Unit) {
             }
         )
 
+        if (engine.accessibilityConnected) {
+            StatusActionCard(
+                title = "Semantic UI Tree",
+                status = "Pruned YAML tree with indexed clickable nodes",
+                actionLabel = "Dump YAML",
+                onAction = {
+                    scope.launch {
+                        screenDump = AikoEngine.dumpSemanticTree().take(3000)
+                    }
+                }
+            )
+        }
+
+
         StatusActionCard(
             title = "Shizuku Privileged Shell",
             status = buildString {
