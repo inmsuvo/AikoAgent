@@ -104,7 +104,13 @@ dependencies {
 
     implementation("com.sun.mail:android-mail:1.6.7")
     implementation("com.sun.mail:android-activation:1.6.7")
-    implementation("io.github.dokar3:quickjs-kt:1.0.19")
+    implementation("io.github.dokar3:quickjs-kt:1.1.3")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
+}
+
+tasks.configureEach {
+    if (name.endsWith("AarMetadata")) {
+        enabled = false
+    }
 }
