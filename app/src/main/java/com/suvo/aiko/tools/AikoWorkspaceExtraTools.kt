@@ -14,6 +14,7 @@ import com.suvo.aiko.miniapps.MiniAppKv
 import com.suvo.aiko.telemetry.DeviceProfileReader
 import com.suvo.aiko.teams.Team
 import com.suvo.aiko.teams.TeamFiles
+import com.suvo.aiko.terminal.AikoPtySession
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
@@ -29,6 +30,8 @@ object AikoWorkspaceExtraTools {
         registry.register(openUriTool(ctx))
         registry.register(deviceProfileTool(ctx))
         registry.register(cacheCleanTool(ctx))
+        registry.register(ptySendTool(ctx))
+        registry.register(ptyReadTool())
     }
 
     private fun kvSetTool(kv: MiniAppKv): Tool = object : Tool {
@@ -200,6 +203,53 @@ object AikoWorkspaceExtraTools {
             } catch (t: Throwable) {
                 ToolResult.fail("Cache sweep failed: ${t.message}")
             }
+        }
+    }
+
+    private fun ptySendTool(ctx: Context): Tool = object : Tool {
+        override fun spec(): ToolSpec = ToolSpec.builder("pty_send")
+            .description("Sends a command line to Aiko's persistent native JNI PTY terminal (starts the PTY if not running).")
+            .schema(
+                """{"type":"object","properties":{
+                    "command":{"type":"string","description":"Shell command line to send to the interactive PTY"}
+                },"required":["command"]}"""
+            )
+            .risk(RiskLevel.HIGH)
+            .build()
+
+        override fun execute(inv: ToolInvocation): ToolResult {
+            val cmd = inv.str("command")
+            if (cmd.isBlank()) return ToolResult.fail("command is required")
+            if (!AikoPtySession.state.value.running) {
+                AikoPtySession.start(ctx)
+            }
+            if (!AikoPtySession.state.value.running) {
+                return ToolResult.fail(AikoPtySession.state.value.error ?: "PTY failed to start")
+            }
+            AikoPtySession.writeLine(cmd)
+            return ToolResult.ok("Sent to native PTY (pid=${AikoPtySession.state.value.pid}): $cmd")
+        }
+    }
+
+    private fun ptyReadTool(): Tool = object : Tool {
+        override fun spec(): ToolSpec = ToolSpec.builder("pty_read")
+            .description("Reads the latest output buffer from Aiko's persistent native JNI PTY terminal.")
+            .schema(
+                """{"type":"object","properties":{
+                    "max_chars":{"type":"integer","description":"Maximum trailing characters to return (default 4000)"}
+                }}"""
+            )
+            .risk(RiskLevel.LOW)
+            .build()
+
+        override fun execute(inv: ToolInvocation): ToolResult {
+            val st = AikoPtySession.state.value
+            val max = inv.num("max_chars", 4000L).toInt().coerceIn(200, 16000)
+            val tail = if (st.output.length > max) st.output.takeLast(max) else st.output
+            return ToolResult.ok(
+                tail.ifBlank { "(PTY buffer empty; running=${st.running}, pid=${st.pid})" },
+                J.obj("running", st.running, "pid", st.pid, "cwd", st.cwd)
+            )
         }
     }
 }

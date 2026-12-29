@@ -21,6 +21,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import com.suvo.aiko.terminal.AikoPtySession
+import com.suvo.aiko.control.PointerCurveMath
+import com.suvo.aiko.control.PointerOverlay
+import com.suvo.aiko.lab.WorkPower
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -195,6 +198,48 @@ fun AikoControlHubScreen(onRequestNotifications: () -> Unit) {
                     .onFailure { Toast.makeText(ctx, "Cannot open overlay settings", Toast.LENGTH_SHORT).show() }
             }
         )
+
+        val pointerOverlay = remember { PointerOverlay() }
+        var pointerVisible by remember { mutableStateOf(false) }
+        DisposableEffect(pointerOverlay) {
+            onDispose { pointerOverlay.dispose() }
+        }
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Floating Pointer Overlay", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    text = if (pointerVisible) "Overlay cursor active on screen" else "Requires Overlay Permission to test cursor animation",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        enabled = overlayGranted,
+                        onClick = {
+                            pointerOverlay.init(ctx)
+                            pointerOverlay.show(300f, 500f)
+                            pointerVisible = true
+                            scope.launch {
+                                pointerOverlay.animateTo(620f, 820f, PointerCurveMath.MovementMode.FLY)
+                            }
+                        }
+                    ) { Text("Test Pointer") }
+                    OutlinedButton(
+                        enabled = pointerVisible,
+                        onClick = {
+                            pointerOverlay.hide()
+                            pointerVisible = false
+                        }
+                    ) { Text("Hide") }
+                }
+            }
+        }
 
         screenDump?.let { dump ->
             Card(
@@ -914,6 +959,39 @@ fun AikoSettingsHubScreen(
                     subtitle = "Prevent sleep while Aiko is open",
                     checked = settings.keepScreenOn,
                     onCheckedChange = { scope.launch { AikoPrefs.setKeepScreenOn(it) } }
+                )
+            }
+        }
+
+        LaunchedEffect(Unit) {
+            WorkPower.init(ctx)
+        }
+        val powerStatus by WorkPower.status.collectAsState()
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text("CPU & Wi-Fi Keep-Alive Lock", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        text = if (powerStatus.manual) "Manual WakeLock active (prevents sleep during agent runs)" else "Inactive — toggle to keep CPU/Wi-Fi awake",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = powerStatus.manual,
+                    onCheckedChange = { enabled ->
+                        WorkPower.init(ctx)
+                        WorkPower.setManual(enabled)
+                    }
                 )
             }
         }
