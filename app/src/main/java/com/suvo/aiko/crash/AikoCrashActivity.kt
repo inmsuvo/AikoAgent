@@ -46,6 +46,7 @@ class AikoCrashActivity : ComponentActivity() {
         val report = runCatching { AikoCrashHandler.reportFile(this).readText() }
             .getOrNull()
             ?.takeIf { it.isNotBlank() }
+            ?.let { AikoCrashScrubber.scrub(this, it) }
             ?: getString(R.string.crash_no_report)
 
         val errorLine = report.substringAfter("\n\n", report)

@@ -1,301 +1,1674 @@
-# Aiko (3-in-1) — Master Feature & Porting Plan
+# Aiko (3-in-1) — Complete 1-to-1 Feature & File Porting Spec
 
 - **App Name:** Aiko
 - **Package / Application ID:** `com.suvo.aiko`
-- **Status:** `STEP 1 — AWAITING APPROVAL` (zero source code written yet)
-- **UI Rule:** Brand-new Aiko Jetpack Compose UI (no copied layouts or screens from the 3 source repos).
-- **Logic Rule:** Port real working logic directly from the 3 repos and wire it end-to-end. No stubs, dummy data, fake delays, or empty click handlers.
-- **Naming Rule:** Zero remnants of the 3 old app names anywhere (packages, folders, files, classes, resources, strings, manifest, Gradle, prefs/DB names, logs, comments). Third-party libraries stay untouched; upstream licenses (`Apache-2.0`, `MIT`, `GPL-3.0`) stay preserved in `THIRD_PARTY_NOTICES.md`.
-- **Completion Rule:** A feature is marked `[x] DONE` **only** after user confirms it works on their physical phone.
+- **UI Rule:** Brand-new Aiko Compose UI (5 hubs: Chat, Control, Lab, Automate, Settings). Zero copied screens/layouts from the 3 source repos.
+- **Logic Rule:** Port real working logic directly from the source files listed below. No stubs, dummy data, fake delays, or empty click listeners.
+- **Naming Rule:** Zero old app names anywhere in code, folders, files, resources, strings, manifest, Gradle, prefs/DB, logs, or comments. Third-party library names stay intact; license notices stay in `THIRD_PARTY_NOTICES.md`.
+- **Done Rule:** Mark `[x] DONE` **only** after user confirms on their physical phone.
+- **Total Verified Logic Source Files Mapped (Zero Wildcards):** Repo 1 (`250`), Repo 2 (`502`), Repo 3 (`748`) = **1500 files**.
 
----
-
-## New Aiko Navigation & Screens (Original UI)
-
-Aiko uses 5 clean top-level hubs instead of copying the 3 old UIs:
-1. **Chat Hub (`AikoChatScreen`)** — Unified chat, branch switcher, streaming + thinking blocks, tool cards, image/file attachments, model/provider picker (Cloud + Local LiteRT-LM + CLI agents), live task controls (Pause/Resume/Stop/Approve).
-2. **Control Hub (`AikoControlScreen`)** — Virtual Display live preview & touch pass-through, Physical Screen Accessibility/Shizuku status, Floating Companion / Overlay toggle, Quick Actions, App Launcher.
-3. **Lab Hub (`AikoLabScreen`)** — In-app Linux Terminal (PTY), Code Editor (Sora), Workspace File Manager, Python/Shell Runner, APK Inspector, Mini Apps launcher.
-4. **Automate Hub (`AikoAutomateScreen`)** — Scheduled tasks & routines, Auto-Reply rules, App Install Alert, NetGuard VPN Firewall, Network Traffic Inspector, Multi-Agent Teams/Office, MCP & Plugins, Connectors (IMAP/SMTP/Browser/SSH).
-5. **Settings Hub (`AikoSettingsScreen`)** — Providers & API Keys, On-Device Models (LiteRT-LM), Voice/Hands-Free/Call, Memory & Skills, Permissions & Shizuku/ADB Pairing, Private Space (Biometric), Storage & Backup, About & Notices.
-
----
-
-## Feature Porting Roadmap (One Feature at a Time)
-
-### F01 — Core App Shell, Theme, Navigation & Crash Handler
+## F01 — Core App Shell, Prefs & Isolated Crash Handler
 - **Status:** `[ ] PENDING`
-- **Source Files:**
-  - `your-friend`: `App.java`, `DebugActivity.java`, `data/Settings.java`
-  - `antigem`: `crash/CrashActivity.kt`, `data/preferences/*`
-- **New Aiko Files:**
-  - `com/suvo/aiko/AikoApp.kt`
-  - `com/suvo/aiko/ui/MainActivity.kt`
-  - `com/suvo/aiko/ui/theme/AikoTheme.kt`
-  - `com/suvo/aiko/ui/nav/AikoNavHost.kt`
-  - `com/suvo/aiko/crash/AikoCrashActivity.kt`
-  - `com/suvo/aiko/data/AikoPrefs.kt`
+- **New Aiko Screen:** AikoShell + AikoCrashScreen + AikoSettingsHub
 - **Permissions:** `INTERNET`, `ACCESS_NETWORK_STATE`, `POST_NOTIFICATIONS`
-- **Services / Components:** `MainActivity`, `AikoCrashActivity` (`android:process=":crash"`)
-- **Dependencies:** `androidx.core:core-ktx`, `androidx.activity:activity-compose`, Compose BOM + Material 3, `androidx.datastore:datastore-preferences`, `kotlinx-serialization-json`
-- **New Screen:** Base 5-tab Aiko shell + Crash report screen.
+- **Services / Components:** `MainActivity`, `AikoCrashActivity (:crash)`
+- **Dependencies:** `androidx.core:core-ktx`, `androidx.activity:activity-compose`, `compose-bom + material3`, `androidx.datastore:datastore-preferences`, `kotlinx-serialization-json`
+- **Mapped Source Files (34 files, exact 1-to-1):**
 
----
+| Source | Exact Source File | New Aiko File |
+| :--- | :--- | :--- |
+| Repo 1 | `app/src/main/java/com/suvo/agent/App.java` | `app/src/main/java/com/suvo/aiko/core/shell/App.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/DebugActivity.java` | `app/src/main/java/com/suvo/aiko/core/shell/DebugActivity.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/data/Settings.java` | `app/src/main/java/com/suvo/aiko/core/shell/Settings.java` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/app/crash/CrashRecorder.kt` | `app/src/main/java/com/suvo/aiko/core/shell/CrashRecorder.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/app/crash/CrashReport.kt` | `app/src/main/java/com/suvo/aiko/core/shell/CrashReport.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/app/crash/CrashReportDialog.kt` | `app/src/main/java/com/suvo/aiko/core/shell/CrashReportDialog.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/repo/XSettingsImpl.kt` | `app/src/main/java/com/suvo/aiko/core/shell/XSettingsImpl.kt` |
+| Repo 2 | `store/src/main/java/com/niki914/store/ConfigPersistence.kt` | `app/src/main/java/com/suvo/aiko/core/shell/ConfigPersistence.kt` |
+| Repo 2 | `store/src/main/java/com/niki914/store/IpcJsonMutator.kt` | `app/src/main/java/com/suvo/aiko/core/shell/IpcJsonMutator.kt` |
+| Repo 2 | `store/src/main/java/com/niki914/store/IpcResult.kt` | `app/src/main/java/com/suvo/aiko/core/shell/IpcResult.kt` |
+| Repo 2 | `store/src/main/java/com/niki914/store/StoreDescriptor.kt` | `app/src/main/java/com/suvo/aiko/core/shell/StoreDescriptor.kt` |
+| Repo 2 | `store/src/main/java/com/niki914/store/StoreDescriptorRegistry.kt` | `app/src/main/java/com/suvo/aiko/core/shell/StoreDescriptorRegistry.kt` |
+| Repo 2 | `store/src/main/java/com/niki914/store/XIpcBridge.kt` | `app/src/main/java/com/suvo/aiko/core/shell/XIpcBridge.kt` |
+| Repo 2 | `store/src/main/java/com/niki914/store/XIpcStoreRepository.kt` | `app/src/main/java/com/suvo/aiko/core/shell/XIpcStoreRepository.kt` |
+| Repo 2 | `store/src/main/java/com/niki914/store/XRes.kt` | `app/src/main/java/com/suvo/aiko/core/shell/XRes.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/AntiGemApplication.kt` | `app/src/main/java/com/suvo/aiko/core/shell/AikoApplication.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/crash/CrashActivity.kt` | `app/src/main/java/com/suvo/aiko/core/shell/CrashActivity.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/crash/CrashBreadcrumbs.kt` | `app/src/main/java/com/suvo/aiko/core/shell/CrashBreadcrumbs.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/crash/CrashBuddy.kt` | `app/src/main/java/com/suvo/aiko/core/shell/CrashBuddy.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/crash/CrashHandler.kt` | `app/src/main/java/com/suvo/aiko/core/shell/CrashHandler.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/crash/CrashReportScrubber.kt` | `app/src/main/java/com/suvo/aiko/core/shell/CrashReportScrubber.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/crash/ForegroundServiceCrash.kt` | `app/src/main/java/com/suvo/aiko/core/shell/ForegroundServiceCrash.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/codex/CodexSettings.kt` | `app/src/main/java/com/suvo/aiko/core/shell/CodexSettings.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/preferences/AuthPreferences.kt` | `app/src/main/java/com/suvo/aiko/core/shell/AuthPreferences.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/preferences/BottomNavigation.kt` | `app/src/main/java/com/suvo/aiko/core/shell/BottomNavigation.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/preferences/JumpButtonSetting.kt` | `app/src/main/java/com/suvo/aiko/core/shell/JumpButtonSetting.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/preferences/NavigationImage.kt` | `app/src/main/java/com/suvo/aiko/core/shell/NavigationImage.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/preferences/PinnedChats.kt` | `app/src/main/java/com/suvo/aiko/core/shell/PinnedChats.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/preferences/ReplyCostSetting.kt` | `app/src/main/java/com/suvo/aiko/core/shell/ReplyCostSetting.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/preferences/SwitcherAppearance.kt` | `app/src/main/java/com/suvo/aiko/core/shell/SwitcherAppearance.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/preferences/TerminalLauncherManager.kt` | `app/src/main/java/com/suvo/aiko/core/shell/TerminalLauncherManager.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/teams/store/TeamFiles.kt` | `app/src/main/java/com/suvo/aiko/core/shell/TeamFiles.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/teams/store/TeamWorkStore.kt` | `app/src/main/java/com/suvo/aiko/core/shell/TeamWorkStore.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/teams/store/TeamsDb.kt` | `app/src/main/java/com/suvo/aiko/core/shell/TeamsDb.kt` |
 
-### F02 — Autonomous Agent Harness (Loop, Streaming, Guards, Retry, Compaction)
+## F02 — Autonomous Agent Harness (Loop, Streaming, Guards, Compaction, Runtime Service)
 - **Status:** `[ ] PENDING`
-- **Source Files:**
-  - `your-friend`: `core/agent/AgentLoop.java`, `AgentConfig.java`, `AgentHost.java`, `AgentListener.java`, `CompletionCheck.java`, `FollowThrough.java`, `HistorySanitizer.java`, `PromptAssembler.java`, `TaskState.java`, `core/llm/*` (13 files), `core/tools/*` (16 files), `agent/AgentForegroundService.java`, `agent/ApprovalReceiver.java`
-  - `zafiro`: `libs/okia/src/commonMain/kotlin/com/niki914/okia/loop/RealAgentLoop.kt` (hook pipeline, `StopReason.Length` safe tool-call commit, live tool snapshot), `runtime/service/AgentRuntimeService.kt` (resident notification Stop/Approve/Decline + preemption)
-- **New Aiko Files:**
-  - `com/suvo/aiko/core/agent/AikoAgentLoop.kt` (plus `AikoCompletionCheck.kt`, `AikoFollowThrough.kt`, `AikoHistorySanitizer.kt`, `AikoPromptAssembler.kt`, `AikoTaskState.kt`)
-  - `com/suvo/aiko/core/llm/*` (`AikoLlmClient.kt`, `SseParser.kt`, `StreamAccumulator.kt`, `ChatModels.kt`)
-  - `com/suvo/aiko/core/tools/*` (`AikoToolRegistry.kt`, `AikoToolExecutor.kt`, `ApprovalPolicy.kt`)
-  - `com/suvo/aiko/service/AikoAgentService.kt`, `AikoApprovalReceiver.kt`
+- **New Aiko Screen:** AikoChatHub (live stream, thinking, tool cards, pause/resume/stop, approval sheet)
 - **Permissions:** `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `WAKE_LOCK`, `POST_NOTIFICATIONS`
-- **Services:** `AikoAgentService` (`foregroundServiceType="specialUse"`), `AikoApprovalReceiver`
-- **Dependencies:** `com.squareup.okhttp3:okhttp:4.12.0`, `okhttp-sse:4.12.0`, `kotlinx-coroutines-core`
-- **New Screen:** `AikoChatScreen` (live streaming, thinking block, Pause/Resume/Stop bar, inline approval card).
+- **Services / Components:** `AikoAgentService (foregroundServiceType=specialUse)`, `AikoApprovalReceiver`, `AikoAttentionReceiver`
+- **Dependencies:** `com.squareup.okhttp3:okhttp:4.12.0`, `okhttp-sse:4.12.0`, `kotlinx-coroutines-android`
+- **Mapped Source Files (558 files, exact 1-to-1):**
 
----
+| Source | Exact Source File | New Aiko File |
+| :--- | :--- | :--- |
+| Repo 1 | `app/src/main/java/com/suvo/agent/AppGraph.java` | `app/src/main/java/com/suvo/aiko/core/agent/AppGraph.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/agent/AgentForegroundService.java` | `app/src/main/java/com/suvo/aiko/core/agent/AgentForegroundService.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/agent/AgentRuntime.java` | `app/src/main/java/com/suvo/aiko/core/agent/AgentRuntime.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/agent/AgentTree.java` | `app/src/main/java/com/suvo/aiko/core/agent/AgentTree.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/agent/AndroidAgentHost.java` | `app/src/main/java/com/suvo/aiko/core/agent/AndroidAgentHost.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/agent/ApprovalCenter.java` | `app/src/main/java/com/suvo/aiko/core/agent/ApprovalCenter.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/agent/ApprovalReceiver.java` | `app/src/main/java/com/suvo/aiko/core/agent/ApprovalReceiver.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/agent/AutoScreenContext.java` | `app/src/main/java/com/suvo/aiko/core/agent/AutoScreenContext.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/agent/ChildAgent.java` | `app/src/main/java/com/suvo/aiko/core/agent/ChildAgent.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/agent/RoleModels.java` | `app/src/main/java/com/suvo/aiko/core/agent/RoleModels.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/agent/ScreenGate.java` | `app/src/main/java/com/suvo/aiko/core/agent/ScreenGate.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/agent/ScreenKeeper.java` | `app/src/main/java/com/suvo/aiko/core/agent/ScreenKeeper.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/agent/Team.java` | `app/src/main/java/com/suvo/aiko/core/agent/Team.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/agent/TrackedLlm.java` | `app/src/main/java/com/suvo/aiko/core/agent/TrackedLlm.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/agent/AgentConfig.java` | `app/src/main/java/com/suvo/aiko/core/agent/AgentConfig.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/agent/AgentHost.java` | `app/src/main/java/com/suvo/aiko/core/agent/AgentHost.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/agent/AgentListener.java` | `app/src/main/java/com/suvo/aiko/core/agent/AgentListener.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/agent/AgentLoop.java` | `app/src/main/java/com/suvo/aiko/core/agent/AgentLoop.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/agent/CompletionCheck.java` | `app/src/main/java/com/suvo/aiko/core/agent/CompletionCheck.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/agent/FollowThrough.java` | `app/src/main/java/com/suvo/aiko/core/agent/FollowThrough.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/agent/HistorySanitizer.java` | `app/src/main/java/com/suvo/aiko/core/agent/HistorySanitizer.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/agent/PromptAssembler.java` | `app/src/main/java/com/suvo/aiko/core/agent/PromptAssembler.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/agent/TaskState.java` | `app/src/main/java/com/suvo/aiko/core/agent/TaskState.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/llm/ChatMessage.java` | `app/src/main/java/com/suvo/aiko/core/agent/ChatMessage.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/llm/ChatRequest.java` | `app/src/main/java/com/suvo/aiko/core/agent/ChatRequest.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/llm/ChatResponse.java` | `app/src/main/java/com/suvo/aiko/core/agent/ChatResponse.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/llm/LlmClient.java` | `app/src/main/java/com/suvo/aiko/core/agent/LlmClient.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/llm/LlmException.java` | `app/src/main/java/com/suvo/aiko/core/agent/LlmException.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/llm/OpenAiCompatClient.java` | `app/src/main/java/com/suvo/aiko/core/agent/OpenAiCompatClient.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/llm/OpenAiProtocol.java` | `app/src/main/java/com/suvo/aiko/core/agent/OpenAiProtocol.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/llm/SseParser.java` | `app/src/main/java/com/suvo/aiko/core/agent/SseParser.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/llm/StreamAccumulator.java` | `app/src/main/java/com/suvo/aiko/core/agent/StreamAccumulator.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/llm/StreamListener.java` | `app/src/main/java/com/suvo/aiko/core/agent/StreamListener.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/llm/ThinkTags.java` | `app/src/main/java/com/suvo/aiko/core/agent/ThinkTags.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/llm/ToolCall.java` | `app/src/main/java/com/suvo/aiko/core/agent/ToolCall.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/util/AttachmentList.java` | `app/src/main/java/com/suvo/aiko/core/agent/AttachmentList.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/util/Attachments.java` | `app/src/main/java/com/suvo/aiko/core/agent/Attachments.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/util/CancellationToken.java` | `app/src/main/java/com/suvo/aiko/core/agent/CancellationToken.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/util/HtmlText.java` | `app/src/main/java/com/suvo/aiko/core/agent/HtmlText.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/util/TextUtil.java` | `app/src/main/java/com/suvo/aiko/core/agent/TextUtil.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/util/ToastLog.java` | `app/src/main/java/com/suvo/aiko/core/agent/ToastLog.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/util/TokenCount.java` | `app/src/main/java/com/suvo/aiko/core/agent/TokenCount.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/util/UrlSafety.java` | `app/src/main/java/com/suvo/aiko/core/agent/UrlSafety.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/util/WakeVariants.java` | `app/src/main/java/com/suvo/aiko/core/agent/WakeVariants.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/util/WakeWords.java` | `app/src/main/java/com/suvo/aiko/core/agent/WakeWords.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/data/AuditLog.java` | `app/src/main/java/com/suvo/aiko/core/agent/AuditLog.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/data/Db.java` | `app/src/main/java/com/suvo/aiko/core/agent/Db.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/data/EmployeeRepo.java` | `app/src/main/java/com/suvo/aiko/core/agent/EmployeeRepo.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/data/MessageStats.java` | `app/src/main/java/com/suvo/aiko/core/agent/MessageStats.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/data/SecretStore.java` | `app/src/main/java/com/suvo/aiko/core/agent/SecretStore.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/data/SshHostRepo.java` | `app/src/main/java/com/suvo/aiko/core/agent/SshHostRepo.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/data/TaskRepo.java` | `app/src/main/java/com/suvo/aiko/core/agent/TaskRepo.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/data/UsageStore.java` | `app/src/main/java/com/suvo/aiko/core/agent/UsageStore.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/device/CapabilityRegistry.java` | `app/src/main/java/com/suvo/aiko/core/agent/CapabilityRegistry.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/device/ImageUtil.java` | `app/src/main/java/com/suvo/aiko/core/agent/ImageUtil.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/device/OverlayWindow.java` | `app/src/main/java/com/suvo/aiko/core/agent/OverlayWindow.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/ui/AssistActivity.java` | `app/src/main/java/com/suvo/aiko/core/agent/AssistActivity.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/ui/ChatMedia.java` | `app/src/main/java/com/suvo/aiko/core/agent/ChatMedia.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/ui/Widgets.java` | `app/src/main/java/com/suvo/aiko/core/agent/Widgets.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/update/UpdateChecker.java` | `app/src/main/java/com/suvo/aiko/core/agent/UpdateChecker.java` |
+| Repo 1 | `app/src/main/java/hev/htproxy/TProxyService.java` | `app/src/main/java/com/suvo/aiko/core/agent/TProxyService.java` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/animation/PointerCurveMath.kt` | `app/src/main/java/com/suvo/aiko/core/agent/PointerCurveMath.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/ActiveTurnStore.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ActiveTurnStore.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/AgentSessionEngine.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AgentSessionEngine.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/ImageIngestionManager.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ImageIngestionManager.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/LlmModels.kt` | `app/src/main/java/com/suvo/aiko/core/agent/LlmModels.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/LlmStreamEvent.kt` | `app/src/main/java/com/suvo/aiko/core/agent/LlmStreamEvent.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/LlmStreamPipeline.kt` | `app/src/main/java/com/suvo/aiko/core/agent/LlmStreamPipeline.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/OkiaSessionAssembler.kt` | `app/src/main/java/com/suvo/aiko/core/agent/harnessSessionAssembler.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/RetryableErrorClassifier.kt` | `app/src/main/java/com/suvo/aiko/core/agent/RetryableErrorClassifier.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/SteeringInjectionHook.kt` | `app/src/main/java/com/suvo/aiko/core/agent/SteeringInjectionHook.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/ToolRegistrySynchronizer.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ToolRegistrySynchronizer.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/TurnMode.kt` | `app/src/main/java/com/suvo/aiko/core/agent/TurnMode.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/TurnPrefixComposer.kt` | `app/src/main/java/com/suvo/aiko/core/agent/TurnPrefixComposer.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/AgentTenantContext.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AgentTenantContext.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/ImageIO.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ImageIO.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/LocalToolExecutor.kt` | `app/src/main/java/com/suvo/aiko/core/agent/LocalToolExecutor.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/PromptComposer.kt` | `app/src/main/java/com/suvo/aiko/core/agent/PromptComposer.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/ToolExecutionPreflight.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ToolExecutionPreflight.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/ToolManager.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ToolManager.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/buildin/BuiltinTool.kt` | `app/src/main/java/com/suvo/aiko/core/agent/BuiltinTool.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/buildin/BuiltinToolExecutor.kt` | `app/src/main/java/com/suvo/aiko/core/agent/BuiltinToolExecutor.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/buildin/BuiltinToolRegistry.kt` | `app/src/main/java/com/suvo/aiko/core/agent/BuiltinToolRegistry.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/buildin/BuiltinToolSettingsManager.kt` | `app/src/main/java/com/suvo/aiko/core/agent/BuiltinToolSettingsManager.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/buildin/RawBuiltinTool.kt` | `app/src/main/java/com/suvo/aiko/core/agent/RawBuiltinTool.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/buildin/TextResultBuiltinTool.kt` | `app/src/main/java/com/suvo/aiko/core/agent/TextResultBuiltinTool.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/buildin/TextToolResult.kt` | `app/src/main/java/com/suvo/aiko/core/agent/TextToolResult.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/buildin/TextToolResultCodec.kt` | `app/src/main/java/com/suvo/aiko/core/agent/TextToolResultCodec.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/buildin/impl/AppPatchBuiltin.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AppPatchBuiltin.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/buildin/impl/BaseSessionBuiltin.kt` | `app/src/main/java/com/suvo/aiko/core/agent/BaseSessionBuiltin.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/buildin/impl/EditEngine.kt` | `app/src/main/java/com/suvo/aiko/core/agent/EditEngine.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/buildin/impl/EditFileBuiltin.kt` | `app/src/main/java/com/suvo/aiko/core/agent/EditFileBuiltin.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/buildin/impl/FileOperationSupport.kt` | `app/src/main/java/com/suvo/aiko/core/agent/FileOperationSupport.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/buildin/impl/FindInstalledAppsBuiltin.kt` | `app/src/main/java/com/suvo/aiko/core/agent/FindInstalledAppsBuiltin.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/buildin/impl/LoadSkillBuiltin.kt` | `app/src/main/java/com/suvo/aiko/core/agent/LoadSkillBuiltin.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/buildin/impl/NotifyBuiltin.kt` | `app/src/main/java/com/suvo/aiko/core/agent/NotifyBuiltin.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/buildin/impl/OpenBuiltin.kt` | `app/src/main/java/com/suvo/aiko/core/agent/OpenBuiltin.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/buildin/impl/PyMetaToolsBuiltin.kt` | `app/src/main/java/com/suvo/aiko/core/agent/PyMetaToolsBuiltin.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/buildin/impl/ScreenOperationArgs.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ScreenOperationArgs.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/buildin/impl/ScreenOperationBuiltin.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ScreenOperationBuiltin.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/buildin/impl/ScreensBuiltin.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ScreensBuiltin.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/buildin/impl/ScreenshotBuiltin.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ScreenshotBuiltin.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/buildin/impl/ShellBuiltin.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ShellBuiltin.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/buildin/impl/SshBuiltin.kt` | `app/src/main/java/com/suvo/aiko/core/agent/SshBuiltin.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/buildin/impl/ViewImageBuiltin.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ViewImageBuiltin.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/buildin/impl/WriteFileBuiltin.kt` | `app/src/main/java/com/suvo/aiko/core/agent/WriteFileBuiltin.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/device/AppInfoCache.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AppInfoCache.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/device/AppLauncher.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AppLauncher.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/device/UriOpener.kt` | `app/src/main/java/com/suvo/aiko/core/agent/UriOpener.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/image/ImageCodec.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ImageCodec.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/image/ImageFormat.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ImageFormat.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/shell/SessionRegistry.kt` | `app/src/main/java/com/suvo/aiko/core/agent/SessionRegistry.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/shell/TerminalSessionPool.kt` | `app/src/main/java/com/suvo/aiko/core/agent/TerminalSessionPool.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/shell/TerminalToolResponse.kt` | `app/src/main/java/com/suvo/aiko/core/agent/TerminalToolResponse.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/stream/LlmStreamEventMapper.kt` | `app/src/main/java/com/suvo/aiko/core/agent/LlmStreamEventMapper.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/stream/LocalToolResultClassifier.kt` | `app/src/main/java/com/suvo/aiko/core/agent/LocalToolResultClassifier.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/stream/ToolEventFormatter.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ToolEventFormatter.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/envcontext/DeviceStateSnapshot.kt` | `app/src/main/java/com/suvo/aiko/core/agent/DeviceStateSnapshot.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/envcontext/EnvContextFormatter.kt` | `app/src/main/java/com/suvo/aiko/core/agent/EnvContextFormatter.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/envcontext/EnvContextInjectionHook.kt` | `app/src/main/java/com/suvo/aiko/core/agent/EnvContextInjectionHook.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/settings/RuntimeBridge.kt` | `app/src/main/java/com/suvo/aiko/core/agent/RuntimeBridge.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/settings/RuntimeEnvironment.kt` | `app/src/main/java/com/suvo/aiko/core/agent/RuntimeEnvironment.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/settings/RuntimeHostGateway.kt` | `app/src/main/java/com/suvo/aiko/core/agent/RuntimeHostGateway.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/settings/RuntimeSettingsGateway.kt` | `app/src/main/java/com/suvo/aiko/core/agent/RuntimeSettingsGateway.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/settings/model/LlmProtocol.kt` | `app/src/main/java/com/suvo/aiko/core/agent/LlmProtocol.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/settings/model/RepetitionSensitivity.kt` | `app/src/main/java/com/suvo/aiko/core/agent/RepetitionSensitivity.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/settings/model/RuntimeSettingsModels.kt` | `app/src/main/java/com/suvo/aiko/core/agent/RuntimeSettingsModels.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/util/TextPatternMatcher.kt` | `app/src/main/java/com/suvo/aiko/core/agent/TextPatternMatcher.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/util/ToolOutputRetention.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ToolOutputRetention.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/util/ToolOutputTruncator.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ToolOutputTruncator.kt` |
+| Repo 2 | `app/src/main/java/a0/a0/a0/a0/a0/a0/Entrance.kt` | `app/src/main/java/com/suvo/aiko/core/agent/Entrance.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/app/App.kt` | `app/src/main/java/com/suvo/aiko/core/agent/App.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/app/AppRelaunch.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AppRelaunch.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/app/AppServices.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AppServices.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/app/AppStartup.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AppStartup.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/app/EXT.kt` | `app/src/main/java/com/suvo/aiko/core/agent/EXT.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/app/MainActivity.kt` | `app/src/main/java/com/suvo/aiko/core/agent/MainActivity.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/app/StartupWrites.kt` | `app/src/main/java/com/suvo/aiko/core/agent/StartupWrites.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/app/debug/DebugLogFile.kt` | `app/src/main/java/com/suvo/aiko/core/agent/DebugLogFile.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/app/notification/ResidentNotificationBuilder.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ResidentNotificationBuilder.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/app/notification/ResidentNotificationManager.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ResidentNotificationManager.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/app/notification/TurnNotificationManager.kt` | `app/src/main/java/com/suvo/aiko/core/agent/TurnNotificationManager.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/app/overlay/FloatingBallMotionPredictor.kt` | `app/src/main/java/com/suvo/aiko/core/agent/FloatingBallMotionPredictor.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/app/overlay/FloatingBallOverlayManager.kt` | `app/src/main/java/com/suvo/aiko/core/agent/FloatingBallOverlayManager.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/app/overlay/FloatingBallTouchLayout.kt` | `app/src/main/java/com/suvo/aiko/core/agent/FloatingBallTouchLayout.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/app/overlay/FloatingCardTouchLayout.kt` | `app/src/main/java/com/suvo/aiko/core/agent/FloatingCardTouchLayout.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/app/overlay/OverlayLifecycleOwner.kt` | `app/src/main/java/com/suvo/aiko/core/agent/OverlayLifecycleOwner.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/app/overlay/PointerOverlay.kt` | `app/src/main/java/com/suvo/aiko/core/agent/PointerOverlay.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/app/screen/AppScreens.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AppScreens.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/app/screen/PhoneDisplayScreen.kt` | `app/src/main/java/com/suvo/aiko/core/agent/PhoneDisplayScreen.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/app/screen/PhonePointer.kt` | `app/src/main/java/com/suvo/aiko/core/agent/PhonePointer.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/app/telemetry/TelemetryEnvSnapshot.kt` | `app/src/main/java/com/suvo/aiko/core/agent/TelemetryEnvSnapshot.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/app/telemetry/ZafiroPageTelemetry.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AikoPageTelemetry.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/app/trigger/TextSelectionInput.kt` | `app/src/main/java/com/suvo/aiko/core/agent/TextSelectionInput.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/app/wakelock/AgentWakeLockController.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AgentWakeLockController.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/app/wakelock/WakeDemand.kt` | `app/src/main/java/com/suvo/aiko/core/agent/WakeDemand.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/backup/BackupApply.kt` | `app/src/main/java/com/suvo/aiko/core/agent/BackupApply.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/backup/BackupCodec.kt` | `app/src/main/java/com/suvo/aiko/core/agent/BackupCodec.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/backup/BackupDocuments.kt` | `app/src/main/java/com/suvo/aiko/core/agent/BackupDocuments.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/backup/BackupExporter.kt` | `app/src/main/java/com/suvo/aiko/core/agent/BackupExporter.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/backup/BackupImages.kt` | `app/src/main/java/com/suvo/aiko/core/agent/BackupImages.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/backup/BackupInspect.kt` | `app/src/main/java/com/suvo/aiko/core/agent/BackupInspect.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/backup/BackupLiveSource.kt` | `app/src/main/java/com/suvo/aiko/core/agent/BackupLiveSource.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/backup/BackupModels.kt` | `app/src/main/java/com/suvo/aiko/core/agent/BackupModels.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/backup/BackupPlanner.kt` | `app/src/main/java/com/suvo/aiko/core/agent/BackupPlanner.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/backup/BackupStore.kt` | `app/src/main/java/com/suvo/aiko/core/agent/BackupStore.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/backup/BackupZip.kt` | `app/src/main/java/com/suvo/aiko/core/agent/BackupZip.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/chat/LlmStreamCollectors.kt` | `app/src/main/java/com/suvo/aiko/core/agent/LlmStreamCollectors.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/mod/HookLocalSettings.kt` | `app/src/main/java/com/suvo/aiko/core/agent/HookLocalSettings.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/mod/SettingModels.kt` | `app/src/main/java/com/suvo/aiko/core/agent/SettingModels.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/mod/XService.kt` | `app/src/main/java/com/suvo/aiko/core/agent/XService.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/mod/dynamic/AppPatchServiceImpl.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AppPatchServiceImpl.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/mod/dynamic/HookManager.kt` | `app/src/main/java/com/suvo/aiko/core/agent/HookManager.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/mod/dynamic/HookModels.kt` | `app/src/main/java/com/suvo/aiko/core/agent/HookModels.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/mod/dynamic/HookPlanter.kt` | `app/src/main/java/com/suvo/aiko/core/agent/HookPlanter.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/mod/dynamic/HookStore.kt` | `app/src/main/java/com/suvo/aiko/core/agent/HookStore.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/mod/feat/AbstractAssistantHook.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AbstractAssistantHook.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/mod/feat/AssistantTakeoverBootstrap.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AssistantTakeoverBootstrap.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/mod/feat/FloatScreenResetDetector.kt` | `app/src/main/java/com/suvo/aiko/core/agent/FloatScreenResetDetector.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/mod/feat/HookTarget.kt` | `app/src/main/java/com/suvo/aiko/core/agent/HookTarget.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/mod/feat/SubHook.kt` | `app/src/main/java/com/suvo/aiko/core/agent/SubHook.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/mod/feat/hyper/XiaoaiChatHook.kt` | `app/src/main/java/com/suvo/aiko/core/agent/XiaoaiChatHook.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/mod/feat/hyper/XiaoaiRenderSession.kt` | `app/src/main/java/com/suvo/aiko/core/agent/XiaoaiRenderSession.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/mod/feat/hyper/subhooks/BlockNativeInstructionByWhitelistHook.kt` | `app/src/main/java/com/suvo/aiko/core/agent/BlockNativeInstructionByWhitelistHook.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/mod/feat/hyper/subhooks/BlockNativeTtsPlaybackHook.kt` | `app/src/main/java/com/suvo/aiko/core/agent/BlockNativeTtsPlaybackHook.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/mod/feat/hyper/subhooks/EXT.kt` | `app/src/main/java/com/suvo/aiko/core/agent/EXT.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/mod/feat/hyper/subhooks/RenderTextStreamCardHook.kt` | `app/src/main/java/com/suvo/aiko/core/agent/RenderTextStreamCardHook.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/mod/feat/oppo/BreenoCardRenderer.kt` | `app/src/main/java/com/suvo/aiko/core/agent/BreenoCardRenderer.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/mod/feat/oppo/BreenoFeedbackAssembler.kt` | `app/src/main/java/com/suvo/aiko/core/agent/BreenoFeedbackAssembler.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/mod/feat/oppo/BreenoHook.kt` | `app/src/main/java/com/suvo/aiko/core/agent/BreenoHook.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/mod/feat/oppo/subhooks/BlockNativeCardHook.kt` | `app/src/main/java/com/suvo/aiko/core/agent/BlockNativeCardHook.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/mod/feat/oppo/subhooks/FilterNativeDirectivesHook.kt` | `app/src/main/java/com/suvo/aiko/core/agent/FilterNativeDirectivesHook.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/mod/feat/oppo/subhooks/SuppressCleanupHook.kt` | `app/src/main/java/com/suvo/aiko/core/agent/SuppressCleanupHook.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/repo/AgentSettingsCodec.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AgentSettingsCodec.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/repo/AppStateSettingsCodec.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AppStateSettingsCodec.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/repo/BuiltinToolGroups.kt` | `app/src/main/java/com/suvo/aiko/core/agent/BuiltinToolGroups.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/repo/CloudFactsCache.kt` | `app/src/main/java/com/suvo/aiko/core/agent/CloudFactsCache.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/repo/DomainSettingsStore.kt` | `app/src/main/java/com/suvo/aiko/core/agent/DomainSettingsStore.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/repo/LlmConfigsSettingsCodec.kt` | `app/src/main/java/com/suvo/aiko/core/agent/LlmConfigsSettingsCodec.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/repo/LocalSettingsCodec.kt` | `app/src/main/java/com/suvo/aiko/core/agent/LocalSettingsCodec.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/repo/LocalSettingsDefaults.kt` | `app/src/main/java/com/suvo/aiko/core/agent/LocalSettingsDefaults.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/repo/ModelCatalogApi.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ModelCatalogApi.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/repo/OpenRouterCatalogApi.kt` | `app/src/main/java/com/suvo/aiko/core/agent/OpenRouterCatalogApi.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/repo/QuickPromptSettingsCodec.kt` | `app/src/main/java/com/suvo/aiko/core/agent/QuickPromptSettingsCodec.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/repo/RuleSettingsCodec.kt` | `app/src/main/java/com/suvo/aiko/core/agent/RuleSettingsCodec.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/repo/SettingsJsonCodecUtils.kt` | `app/src/main/java/com/suvo/aiko/core/agent/SettingsJsonCodecUtils.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/repo/SharedHttp.kt` | `app/src/main/java/com/suvo/aiko/core/agent/SharedHttp.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/repo/SkillApi.kt` | `app/src/main/java/com/suvo/aiko/core/agent/SkillApi.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/repo/SkillEnabledStateStore.kt` | `app/src/main/java/com/suvo/aiko/core/agent/SkillEnabledStateStore.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/repo/SkillFileRepository.kt` | `app/src/main/java/com/suvo/aiko/core/agent/SkillFileRepository.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/repo/SkillFrontmatterParser.kt` | `app/src/main/java/com/suvo/aiko/core/agent/SkillFrontmatterParser.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/repo/SkillPathResolver.kt` | `app/src/main/java/com/suvo/aiko/core/agent/SkillPathResolver.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/repo/StorageApi.kt` | `app/src/main/java/com/suvo/aiko/core/agent/StorageApi.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/repo/TokenCountText.kt` | `app/src/main/java/com/suvo/aiko/core/agent/TokenCountText.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/repo/ToolSettingsCodec.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ToolSettingsCodec.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/repo/UiStylesCodec.kt` | `app/src/main/java/com/suvo/aiko/core/agent/UiStylesCodec.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/repo/UpdateCheckApi.kt` | `app/src/main/java/com/suvo/aiko/core/agent/UpdateCheckApi.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/repo/WebSettingsApi.kt` | `app/src/main/java/com/suvo/aiko/core/agent/WebSettingsApi.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/repo/WebSettingsModels.kt` | `app/src/main/java/com/suvo/aiko/core/agent/WebSettingsModels.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/repo/XRepo.kt` | `app/src/main/java/com/suvo/aiko/core/agent/XRepo.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/repo/XRepoRuntimeGateway.kt` | `app/src/main/java/com/suvo/aiko/core/agent/XRepoRuntimeGateway.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/runtime/AppRuntimeBridge.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AppRuntimeBridge.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/runtime/IpcRuntimeHostGateway.kt` | `app/src/main/java/com/suvo/aiko/core/agent/IpcRuntimeHostGateway.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/runtime/client/AgentRuntimeClient.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AgentRuntimeClient.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/runtime/client/AssistantFrame.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AssistantFrame.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/runtime/client/AssistantTextSource.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AssistantTextSource.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/runtime/ipc/IAgentRuntimeService.kt` | `app/src/main/java/com/suvo/aiko/core/agent/IAgentRuntimeService.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/runtime/ipc/IAgentStoreService.kt` | `app/src/main/java/com/suvo/aiko/core/agent/IAgentStoreService.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/runtime/ipc/IRenderFrameCallback.kt` | `app/src/main/java/com/suvo/aiko/core/agent/IRenderFrameCallback.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/runtime/ipc/RenderFrame.kt` | `app/src/main/java/com/suvo/aiko/core/agent/RenderFrame.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/runtime/service/AgentRuntimeService.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AgentRuntimeService.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/takeover/TakeoverResolver.kt` | `app/src/main/java/com/suvo/aiko/core/agent/TakeoverResolver.kt` |
+| Repo 2 | `business/api/src/androidMain/kotlin/com/niki914/zafiro/service/ServiceStore.android.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ServiceStore.android.kt` |
+| Repo 2 | `business/api/src/commonMain/kotlin/com/niki914/zafiro/api/Agent.kt` | `app/src/main/java/com/suvo/aiko/core/agent/Agent.kt` |
+| Repo 2 | `business/api/src/commonMain/kotlin/com/niki914/zafiro/api/AgentControl.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AgentControl.kt` |
+| Repo 2 | `business/api/src/commonMain/kotlin/com/niki914/zafiro/api/AgentManager.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AgentManager.kt` |
+| Repo 2 | `business/api/src/commonMain/kotlin/com/niki914/zafiro/api/AppPatchService.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AppPatchService.kt` |
+| Repo 2 | `business/api/src/commonMain/kotlin/com/niki914/zafiro/api/Approver.kt` | `app/src/main/java/com/suvo/aiko/core/agent/Approver.kt` |
+| Repo 2 | `business/api/src/commonMain/kotlin/com/niki914/zafiro/api/model/AgentState.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AgentState.kt` |
+| Repo 2 | `business/api/src/commonMain/kotlin/com/niki914/zafiro/api/model/ApprovalDecision.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ApprovalDecision.kt` |
+| Repo 2 | `business/api/src/commonMain/kotlin/com/niki914/zafiro/api/model/ApprovalRequest.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ApprovalRequest.kt` |
+| Repo 2 | `business/api/src/commonMain/kotlin/com/niki914/zafiro/api/model/Attachment.kt` | `app/src/main/java/com/suvo/aiko/core/agent/Attachment.kt` |
+| Repo 2 | `business/api/src/commonMain/kotlin/com/niki914/zafiro/api/model/ContextUsage.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ContextUsage.kt` |
+| Repo 2 | `business/api/src/commonMain/kotlin/com/niki914/zafiro/api/model/Draft.kt` | `app/src/main/java/com/suvo/aiko/core/agent/Draft.kt` |
+| Repo 2 | `business/api/src/commonMain/kotlin/com/niki914/zafiro/api/model/FileRef.kt` | `app/src/main/java/com/suvo/aiko/core/agent/FileRef.kt` |
+| Repo 2 | `business/api/src/commonMain/kotlin/com/niki914/zafiro/api/model/SteeringMessage.kt` | `app/src/main/java/com/suvo/aiko/core/agent/SteeringMessage.kt` |
+| Repo 2 | `business/api/src/commonMain/kotlin/com/niki914/zafiro/api/model/ToolInvocation.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ToolInvocation.kt` |
+| Repo 2 | `business/api/src/commonMain/kotlin/com/niki914/zafiro/api/model/TurnBlock.kt` | `app/src/main/java/com/suvo/aiko/core/agent/TurnBlock.kt` |
+| Repo 2 | `business/api/src/commonMain/kotlin/com/niki914/zafiro/api/telemetry/Metrics.kt` | `app/src/main/java/com/suvo/aiko/core/agent/Metrics.kt` |
+| Repo 2 | `business/api/src/commonMain/kotlin/com/niki914/zafiro/api/telemetry/Telemetry.kt` | `app/src/main/java/com/suvo/aiko/core/agent/Telemetry.kt` |
+| Repo 2 | `business/api/src/commonMain/kotlin/com/niki914/zafiro/api/telemetry/TelemetryContract.kt` | `app/src/main/java/com/suvo/aiko/core/agent/TelemetryContract.kt` |
+| Repo 2 | `business/api/src/commonMain/kotlin/com/niki914/zafiro/api/text/FilesBlock.kt` | `app/src/main/java/com/suvo/aiko/core/agent/FilesBlock.kt` |
+| Repo 2 | `business/api/src/commonMain/kotlin/com/niki914/zafiro/api/text/PreviewMarkers.kt` | `app/src/main/java/com/suvo/aiko/core/agent/PreviewMarkers.kt` |
+| Repo 2 | `business/api/src/commonMain/kotlin/com/niki914/zafiro/api/text/SummaryBlock.kt` | `app/src/main/java/com/suvo/aiko/core/agent/SummaryBlock.kt` |
+| Repo 2 | `business/api/src/commonMain/kotlin/com/niki914/zafiro/api/text/TurnTextComposer.kt` | `app/src/main/java/com/suvo/aiko/core/agent/TurnTextComposer.kt` |
+| Repo 2 | `business/api/src/commonMain/kotlin/com/niki914/zafiro/api/util/CoroutinesExt.kt` | `app/src/main/java/com/suvo/aiko/core/agent/CoroutinesExt.kt` |
+| Repo 2 | `business/api/src/commonMain/kotlin/com/niki914/zafiro/api/util/Debouncer.kt` | `app/src/main/java/com/suvo/aiko/core/agent/Debouncer.kt` |
+| Repo 2 | `business/api/src/commonMain/kotlin/com/niki914/zafiro/service/ServiceRegistry.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ServiceRegistry.kt` |
+| Repo 2 | `business/api/src/commonMain/kotlin/com/niki914/zafiro/service/ServiceStore.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ServiceStore.kt` |
+| Repo 2 | `business/api/src/jvmMain/kotlin/com/niki914/zafiro/service/ServiceStore.jvm.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ServiceStore.jvm.kt` |
+| Repo 2 | `business/api/src/jvmTest/kotlin/com/niki914/zafiro/api/telemetry/ContractDiff.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ContractDiff.kt` |
+| Repo 2 | `business/api/src/jvmTest/kotlin/com/niki914/zafiro/api/telemetry/ContractMapping.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ContractMapping.kt` |
+| Repo 2 | `business/api/src/jvmTest/kotlin/com/niki914/zafiro/api/telemetry/KotlinConstSource.kt` | `app/src/main/java/com/suvo/aiko/core/agent/KotlinConstSource.kt` |
+| Repo 2 | `business/api/src/jvmTest/kotlin/com/niki914/zafiro/api/telemetry/RepoFiles.kt` | `app/src/main/java/com/suvo/aiko/core/agent/RepoFiles.kt` |
+| Repo 2 | `business/api/src/jvmTest/kotlin/com/niki914/zafiro/api/telemetry/TelemetryContractMappingTest.kt` | `app/src/main/java/com/suvo/aiko/core/agent/TelemetryContractMappingTest.kt` |
+| Repo 2 | `business/api/src/jvmTest/kotlin/com/niki914/zafiro/api/telemetry/TelemetryContractYamlTest.kt` | `app/src/main/java/com/suvo/aiko/core/agent/TelemetryContractYamlTest.kt` |
+| Repo 2 | `business/api/src/jvmTest/kotlin/com/niki914/zafiro/api/telemetry/YamlSource.kt` | `app/src/main/java/com/suvo/aiko/core/agent/YamlSource.kt` |
+| Repo 2 | `business/api/src/jvmTest/kotlin/com/niki914/zafiro/api/util/CoroutinesExtTest.kt` | `app/src/main/java/com/suvo/aiko/core/agent/CoroutinesExtTest.kt` |
+| Repo 2 | `business/agent/src/main/java/com/niki914/zafiro/business/agent/AgentImpl.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AgentImpl.kt` |
+| Repo 2 | `business/agent/src/main/java/com/niki914/zafiro/business/agent/AgentManagerImpl.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AgentManagerImpl.kt` |
+| Repo 2 | `business/agent/src/main/java/com/niki914/zafiro/business/agent/AgentStateReducer.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AgentStateReducer.kt` |
+| Repo 2 | `business/agent/src/main/java/com/niki914/zafiro/business/agent/CoordinatedAgentControl.kt` | `app/src/main/java/com/suvo/aiko/core/agent/CoordinatedAgentControl.kt` |
+| Repo 2 | `business/notification/src/main/kotlin/com/niki914/zafiro/business/notification/AppNotificationChannel.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AppNotificationChannel.kt` |
+| Repo 2 | `business/notification/src/main/kotlin/com/niki914/zafiro/business/notification/NotificationChannelManager.kt` | `app/src/main/java/com/suvo/aiko/core/agent/NotificationChannelManager.kt` |
+| Repo 2 | `business/notification/src/main/kotlin/com/niki914/zafiro/business/notification/NotificationChannelManagerImpl.kt` | `app/src/main/java/com/suvo/aiko/core/agent/NotificationChannelManagerImpl.kt` |
+| Repo 2 | `business/remote/src/main/kotlin/com/niki914/zafiro/business/remote/TelemetryImpl.kt` | `app/src/main/java/com/suvo/aiko/core/agent/TelemetryImpl.kt` |
+| Repo 2 | `business/remote/src/main/kotlin/com/niki914/zafiro/business/remote/activity/ActivityTracker.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ActivityTracker.kt` |
+| Repo 2 | `business/remote/src/main/kotlin/com/niki914/zafiro/business/remote/channel/ApkChannelReader.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ApkChannelReader.kt` |
+| Repo 2 | `business/remote/src/main/kotlin/com/niki914/zafiro/business/remote/config/RemoteConfig.kt` | `app/src/main/java/com/suvo/aiko/core/agent/RemoteConfig.kt` |
+| Repo 2 | `business/remote/src/main/kotlin/com/niki914/zafiro/business/remote/ledger/AtomicText.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AtomicText.kt` |
+| Repo 2 | `business/remote/src/main/kotlin/com/niki914/zafiro/business/remote/ledger/InstallFacts.kt` | `app/src/main/java/com/suvo/aiko/core/agent/InstallFacts.kt` |
+| Repo 2 | `business/remote/src/main/kotlin/com/niki914/zafiro/business/remote/ledger/InstallFactsStore.kt` | `app/src/main/java/com/suvo/aiko/core/agent/InstallFactsStore.kt` |
+| Repo 2 | `business/remote/src/main/kotlin/com/niki914/zafiro/business/remote/ledger/Ledger.kt` | `app/src/main/java/com/suvo/aiko/core/agent/Ledger.kt` |
+| Repo 2 | `business/remote/src/main/kotlin/com/niki914/zafiro/business/remote/ledger/LedgerJson.kt` | `app/src/main/java/com/suvo/aiko/core/agent/LedgerJson.kt` |
+| Repo 2 | `business/remote/src/main/kotlin/com/niki914/zafiro/business/remote/ledger/LedgerState.kt` | `app/src/main/java/com/suvo/aiko/core/agent/LedgerState.kt` |
+| Repo 2 | `business/remote/src/main/kotlin/com/niki914/zafiro/business/remote/ledger/LedgerStore.kt` | `app/src/main/java/com/suvo/aiko/core/agent/LedgerStore.kt` |
+| Repo 2 | `business/remote/src/main/kotlin/com/niki914/zafiro/business/remote/profile/DeviceProfileReader.kt` | `app/src/main/java/com/suvo/aiko/core/agent/DeviceProfileReader.kt` |
+| Repo 2 | `business/remote/src/main/kotlin/com/niki914/zafiro/business/remote/profile/LanguageTags.kt` | `app/src/main/java/com/suvo/aiko/core/agent/LanguageTags.kt` |
+| Repo 2 | `business/remote/src/main/kotlin/com/niki914/zafiro/business/remote/profile/ReportedAppLanguage.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ReportedAppLanguage.kt` |
+| Repo 2 | `business/remote/src/main/kotlin/com/niki914/zafiro/business/remote/sender/TelemetrySender.kt` | `app/src/main/java/com/suvo/aiko/core/agent/TelemetrySender.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/ImageLoader.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ImageLoader.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/ImageSaver.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ImageSaver.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/Okia.kt` | `app/src/main/java/com/suvo/aiko/core/agent/harness.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/OkiaConfig.kt` | `app/src/main/java/com/suvo/aiko/core/agent/harnessConfig.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/OkiaDependencies.kt` | `app/src/main/java/com/suvo/aiko/core/agent/harnessDependencies.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/RealOkia.kt` | `app/src/main/java/com/suvo/aiko/core/agent/Realharness.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/TurnOptions.kt` | `app/src/main/java/com/suvo/aiko/core/agent/TurnOptions.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/error/CallbackException.kt` | `app/src/main/java/com/suvo/aiko/core/agent/CallbackException.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/error/LLMError.kt` | `app/src/main/java/com/suvo/aiko/core/agent/LLMError.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/error/RetryPolicy.kt` | `app/src/main/java/com/suvo/aiko/core/agent/RetryPolicy.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/event/TurnEvent.kt` | `app/src/main/java/com/suvo/aiko/core/agent/TurnEvent.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/hooks/Hooks.kt` | `app/src/main/java/com/suvo/aiko/core/agent/Hooks.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/hooks/HttpRequestHolder.kt` | `app/src/main/java/com/suvo/aiko/core/agent/HttpRequestHolder.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/hooks/InputHolder.kt` | `app/src/main/java/com/suvo/aiko/core/agent/InputHolder.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/hooks/SegmentBoundaryHolder.kt` | `app/src/main/java/com/suvo/aiko/core/agent/SegmentBoundaryHolder.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/hooks/SerializationHolder.kt` | `app/src/main/java/com/suvo/aiko/core/agent/SerializationHolder.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/hooks/ToolCallHolder.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ToolCallHolder.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/hooks/ToolResultHolder.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ToolResultHolder.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/loop/AgentLoop.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AgentLoop.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/loop/LoopOptions.kt` | `app/src/main/java/com/suvo/aiko/core/agent/LoopOptions.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/loop/RealAgentLoop.kt` | `app/src/main/java/com/suvo/aiko/core/agent/RealAgentLoop.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/loop/RepetitionDetector.kt` | `app/src/main/java/com/suvo/aiko/core/agent/RepetitionDetector.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/loop/RequestLogger.kt` | `app/src/main/java/com/suvo/aiko/core/agent/RequestLogger.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/message/ContentBlock.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ContentBlock.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/message/Message.kt` | `app/src/main/java/com/suvo/aiko/core/agent/Message.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/message/ThinkingLevel.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ThinkingLevel.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/message/ToolCallOutcome.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ToolCallOutcome.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/message/Usage.kt` | `app/src/main/java/com/suvo/aiko/core/agent/Usage.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/protocol/AnthropicMessagesProtocol.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AnthropicMessagesProtocol.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/protocol/ChatProtocol.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ChatProtocol.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/protocol/Compat.kt` | `app/src/main/java/com/suvo/aiko/core/agent/Compat.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/protocol/OpenAIChatCompletionProtocol.kt` | `app/src/main/java/com/suvo/aiko/core/agent/OpenAIChatCompletionProtocol.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/protocol/OpenAIResponsesProtocol.kt` | `app/src/main/java/com/suvo/aiko/core/agent/OpenAIResponsesProtocol.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/protocol/ProtocolCompatMapper.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ProtocolCompatMapper.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/protocol/ProtocolEvent.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ProtocolEvent.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/protocol/RequestSnapshot.kt` | `app/src/main/java/com/suvo/aiko/core/agent/RequestSnapshot.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/tooling/DefaultToolRegistry.kt` | `app/src/main/java/com/suvo/aiko/core/agent/DefaultToolRegistry.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/tooling/ToolCallContext.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ToolCallContext.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/tooling/ToolExecutor.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ToolExecutor.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/tooling/ToolRegistry.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ToolRegistry.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/tooling/ToolSchemaSanitizer.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ToolSchemaSanitizer.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/tooling/ToolWireName.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ToolWireName.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/transport/HttpEngine.kt` | `app/src/main/java/com/suvo/aiko/core/agent/HttpEngine.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/transport/HttpRequest.kt` | `app/src/main/java/com/suvo/aiko/core/agent/HttpRequest.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/transport/HttpResponse.kt` | `app/src/main/java/com/suvo/aiko/core/agent/HttpResponse.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/transport/OkHttpEngine.kt` | `app/src/main/java/com/suvo/aiko/core/agent/OkHttpEngine.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/transport/SseEvent.kt` | `app/src/main/java/com/suvo/aiko/core/agent/SseEvent.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/transport/SseEventParser.kt` | `app/src/main/java/com/suvo/aiko/core/agent/SseEventParser.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/transport/SseLine.kt` | `app/src/main/java/com/suvo/aiko/core/agent/SseLine.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/transport/SseLineParser.kt` | `app/src/main/java/com/suvo/aiko/core/agent/SseLineParser.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/transport/StreamResponse.kt` | `app/src/main/java/com/suvo/aiko/core/agent/StreamResponse.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/util/CoroutinesExt.kt` | `app/src/main/java/com/suvo/aiko/core/agent/CoroutinesExt.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/AppViewMode.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AppViewMode.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/InterceptorActivity.kt` | `app/src/main/java/com/suvo/aiko/core/agent/InterceptorActivity.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/MainActivity.kt` | `app/src/main/java/com/suvo/aiko/core/agent/MainActivity.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/Navigation.kt` | `app/src/main/java/com/suvo/aiko/core/agent/Navigation.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/NavigationKeys.kt` | `app/src/main/java/com/suvo/aiko/core/agent/NavigationKeys.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/SafeActivity.kt` | `app/src/main/java/com/suvo/aiko/core/agent/SafeActivity.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/TerminalActivity.kt` | `app/src/main/java/com/suvo/aiko/core/agent/TerminalActivity.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/DataRepository.kt` | `app/src/main/java/com/suvo/aiko/core/agent/DataRepository.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/AgentChatBackend.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AgentChatBackend.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/AgentPreferences.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AgentPreferences.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/AgentTeamLinks.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AgentTeamLinks.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/BridgeCommands.kt` | `app/src/main/java/com/suvo/aiko/core/agent/BridgeCommands.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/ChatCompletionMonitor.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ChatCompletionMonitor.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/ChatSessionStore.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ChatSessionStore.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/HiddenChats.kt` | `app/src/main/java/com/suvo/aiko/core/agent/HiddenChats.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/PinnedChatsStore.kt` | `app/src/main/java/com/suvo/aiko/core/agent/PinnedChatsStore.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/PromptText.kt` | `app/src/main/java/com/suvo/aiko/core/agent/PromptText.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/RunningCommand.kt` | `app/src/main/java/com/suvo/aiko/core/agent/RunningCommand.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/queue/AndroidQueueStorage.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AndroidQueueStorage.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/queue/MessageQueueManager.kt` | `app/src/main/java/com/suvo/aiko/core/agent/MessageQueueManager.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/queue/QueueFiles.kt` | `app/src/main/java/com/suvo/aiko/core/agent/QueueFiles.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/queue/QueueLimits.kt` | `app/src/main/java/com/suvo/aiko/core/agent/QueueLimits.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/side/CodexSideChat.kt` | `app/src/main/java/com/suvo/aiko/core/agent/CodexSideChat.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/side/SideQuestions.kt` | `app/src/main/java/com/suvo/aiko/core/agent/SideQuestions.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/analytics/AndroidAnalytics.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AndroidAnalytics.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/androiddev/AndroidDevManager.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AndroidDevManager.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/attention/AgentNotifier.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AgentNotifier.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/attention/AttentionActionReceiver.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AttentionActionReceiver.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/attention/AttentionHub.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AttentionHub.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/attention/ChatAlertSound.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ChatAlertSound.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/changelog/Changelog.kt` | `app/src/main/java/com/suvo/aiko/core/agent/Changelog.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/clipboard/SafeClipboard.kt` | `app/src/main/java/com/suvo/aiko/core/agent/SafeClipboard.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/context/GlobalContext.kt` | `app/src/main/java/com/suvo/aiko/core/agent/GlobalContext.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/context/PromptVariables.kt` | `app/src/main/java/com/suvo/aiko/core/agent/PromptVariables.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/daemon/GitApiClient.kt` | `app/src/main/java/com/suvo/aiko/core/agent/GitApiClient.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/daemon/IdeApiClient.kt` | `app/src/main/java/com/suvo/aiko/core/agent/IdeApiClient.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/daemon/IdeDaemonManager.kt` | `app/src/main/java/com/suvo/aiko/core/agent/IdeDaemonManager.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/daemon/ProjectSearchApi.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ProjectSearchApi.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/debug/DeveloperOptions.kt` | `app/src/main/java/com/suvo/aiko/core/agent/DeveloperOptions.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/debug/PerfMeter.kt` | `app/src/main/java/com/suvo/aiko/core/agent/PerfMeter.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/debug/Troubleshoot.kt` | `app/src/main/java/com/suvo/aiko/core/agent/Troubleshoot.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/egm/EgmManager.kt` | `app/src/main/java/com/suvo/aiko/core/agent/EgmManager.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/file/FileToolExecutor.kt` | `app/src/main/java/com/suvo/aiko/core/agent/FileToolExecutor.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/http/HttpReason.kt` | `app/src/main/java/com/suvo/aiko/core/agent/HttpReason.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/notes/NotesRepository.kt` | `app/src/main/java/com/suvo/aiko/core/agent/NotesRepository.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/pc/PcConnect.kt` | `app/src/main/java/com/suvo/aiko/core/agent/PcConnect.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/pc/PcPairingCrypto.kt` | `app/src/main/java/com/suvo/aiko/core/agent/PcPairingCrypto.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/power/AndroidLocks.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AndroidLocks.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/power/BatteryAccess.kt` | `app/src/main/java/com/suvo/aiko/core/agent/BatteryAccess.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/power/WorkPower.kt` | `app/src/main/java/com/suvo/aiko/core/agent/WorkPower.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/rea/ReaManager.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ReaManager.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/rea/ReaSetupTerminal.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ReaSetupTerminal.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/rea/ReaWebBridge.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ReaWebBridge.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/remote/AdbTunnel.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AdbTunnel.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/remote/AgyAccounts.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AikoHubAccounts.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/remote/AgyBridgeService.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AikoHubBridgeService.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/remote/AgyHubClient.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AikoHubHubClient.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/remote/AndroidLocalBridgeServer.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AndroidLocalBridgeServer.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/remote/AntiGemGuide.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AikoGuide.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/remote/BridgeInfo.kt` | `app/src/main/java/com/suvo/aiko/core/agent/BridgeInfo.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/remote/CustomSlashCommands.kt` | `app/src/main/java/com/suvo/aiko/core/agent/CustomSlashCommands.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/remote/HostFileUri.kt` | `app/src/main/java/com/suvo/aiko/core/agent/HostFileUri.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/remote/HubMediaResolver.kt` | `app/src/main/java/com/suvo/aiko/core/agent/HubMediaResolver.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/remote/LocalServerAuth.kt` | `app/src/main/java/com/suvo/aiko/core/agent/LocalServerAuth.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/remote/PromptExpansion.kt` | `app/src/main/java/com/suvo/aiko/core/agent/PromptExpansion.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/remote/RemoteServerManager.kt` | `app/src/main/java/com/suvo/aiko/core/agent/RemoteServerManager.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/remote/SlashCommandItem.kt` | `app/src/main/java/com/suvo/aiko/core/agent/SlashCommandItem.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/remote/SlashCommandsCache.kt` | `app/src/main/java/com/suvo/aiko/core/agent/SlashCommandsCache.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/remote/SystemConnectionState.kt` | `app/src/main/java/com/suvo/aiko/core/agent/SystemConnectionState.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/remote/core/AgyCsrfManager.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AikoHubCsrfManager.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/remote/core/AgyOkHttpClient.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AikoHubOkHttpClient.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/remote/core/AntiGemLiveDiagnostics.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AikoLiveDiagnostics.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/remote/core/BridgeProtocol.kt` | `app/src/main/java/com/suvo/aiko/core/agent/BridgeProtocol.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/remote/core/LocalDirectProxySelector.kt` | `app/src/main/java/com/suvo/aiko/core/agent/LocalDirectProxySelector.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/remote/core/TransportPolicy.kt` | `app/src/main/java/com/suvo/aiko/core/agent/TransportPolicy.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/remote/core/hubws/HubProtoJson.kt` | `app/src/main/java/com/suvo/aiko/core/agent/HubProtoJson.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/remote/core/hubws/HubProtoSchema.kt` | `app/src/main/java/com/suvo/aiko/core/agent/HubProtoSchema.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/remote/core/hubws/HubTransport.kt` | `app/src/main/java/com/suvo/aiko/core/agent/HubTransport.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/remote/core/hubws/HubWebSocket.kt` | `app/src/main/java/com/suvo/aiko/core/agent/HubWebSocket.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/remote/core/hubws/WebSocketGrpcClient.kt` | `app/src/main/java/com/suvo/aiko/core/agent/WebSocketGrpcClient.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/remote/inspector/NetworkInspectorInterceptor.kt` | `app/src/main/java/com/suvo/aiko/core/agent/NetworkInspectorInterceptor.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/remote/inspector/NetworkInspectorManager.kt` | `app/src/main/java/com/suvo/aiko/core/agent/NetworkInspectorManager.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/remote/inspector/NetworkLogEntry.kt` | `app/src/main/java/com/suvo/aiko/core/agent/NetworkLogEntry.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/remote/services/AgyAuthService.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AikoHubAuthService.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/remote/services/AgyChatService.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AikoHubChatService.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/remote/services/AgyLanguageService.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AikoHubLanguageService.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/remote/services/AgyModelService.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AikoHubModelService.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/remote/services/AgyProjectService.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AikoHubProjectService.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/remote/services/AgySideQuestion.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AikoHubSideQuestion.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/run/RunManager.kt` | `app/src/main/java/com/suvo/aiko/core/agent/RunManager.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/run/RunTemplates.kt` | `app/src/main/java/com/suvo/aiko/core/agent/RunTemplates.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/service/AntiGemService.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AikoService.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/service/BackgroundRecovery.kt` | `app/src/main/java/com/suvo/aiko/core/agent/BackgroundRecovery.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/ssh/SshSessionFactory.kt` | `app/src/main/java/com/suvo/aiko/core/agent/SshSessionFactory.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/ssh/SshSessionManager.kt` | `app/src/main/java/com/suvo/aiko/core/agent/SshSessionManager.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/updater/AppUpdateManager.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AppUpdateManager.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/updater/PluginUpdateCheckWorker.kt` | `app/src/main/java/com/suvo/aiko/core/agent/PluginUpdateCheckWorker.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/updater/PublishedUpdates.kt` | `app/src/main/java/com/suvo/aiko/core/agent/PublishedUpdates.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/updater/UpdateCheckWorker.kt` | `app/src/main/java/com/suvo/aiko/core/agent/UpdateCheckWorker.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/web/WebSearchManager.kt` | `app/src/main/java/com/suvo/aiko/core/agent/WebSearchManager.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/domain/chat/TrajectoryEngine.kt` | `app/src/main/java/com/suvo/aiko/core/agent/TrajectoryEngine.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/domain/model/ModelQuotaGroups.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ModelQuotaGroups.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/domain/model/Models.kt` | `app/src/main/java/com/suvo/aiko/core/agent/Models.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/i18n/LanguageLocals.kt` | `app/src/main/java/com/suvo/aiko/core/agent/LanguageLocals.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/i18n/LanguageManager.kt` | `app/src/main/java/com/suvo/aiko/core/agent/LanguageManager.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/i18n/LanguageRepo.kt` | `app/src/main/java/com/suvo/aiko/core/agent/LanguageRepo.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/i18n/LanguageUpdateCheck.kt` | `app/src/main/java/com/suvo/aiko/core/agent/LanguageUpdateCheck.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/i18n/LocalLanguage.kt` | `app/src/main/java/com/suvo/aiko/core/agent/LocalLanguage.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/i18n/ProtectedTexts.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ProtectedTexts.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/theme/AndroidEtaAppearance.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AndroidEtaAppearance.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/theme/AppFontScale.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AppFontScale.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/theme/AppTheme.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AppTheme.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/theme/ChatType.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ChatType.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/theme/ChatWallpaper.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ChatWallpaper.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/theme/Color.kt` | `app/src/main/java/com/suvo/aiko/core/agent/Color.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/theme/CustomFonts.kt` | `app/src/main/java/com/suvo/aiko/core/agent/CustomFonts.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/theme/EtaAppearance.kt` | `app/src/main/java/com/suvo/aiko/core/agent/EtaAppearance.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/theme/FontFiles.kt` | `app/src/main/java/com/suvo/aiko/core/agent/FontFiles.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/theme/FontScale.kt` | `app/src/main/java/com/suvo/aiko/core/agent/FontScale.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/theme/FontValidation.kt` | `app/src/main/java/com/suvo/aiko/core/agent/FontValidation.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/theme/ModernUi.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ModernUi.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/theme/Theme.kt` | `app/src/main/java/com/suvo/aiko/core/agent/Theme.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/theme/ThemeArt.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ThemeArt.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/theme/ThemeExtras.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ThemeExtras.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/theme/ThemeFonts.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ThemeFonts.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/theme/ThemeManager.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ThemeManager.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/theme/ThemeState.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ThemeState.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/theme/ThemeTerminal.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ThemeTerminal.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/theme/Type.kt` | `app/src/main/java/com/suvo/aiko/core/agent/Type.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/theme/UiEffects.kt` | `app/src/main/java/com/suvo/aiko/core/agent/UiEffects.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/ui/components/FloatingSwitcherWidget.kt` | `app/src/main/java/com/suvo/aiko/core/agent/FloatingSwitcherWidget.kt` |
+| Repo 3 | `chat-engine/src/main/java/ai/antigem/domain/chat/AndroidTrajectoryParser.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AndroidTrajectoryParser.kt` |
+| Repo 3 | `chat-engine/src/main/java/ai/antigem/domain/chat/BridgeEventCursor.kt` | `app/src/main/java/com/suvo/aiko/core/agent/BridgeEventCursor.kt` |
+| Repo 3 | `chat-engine/src/main/java/ai/antigem/domain/chat/NumberedLines.kt` | `app/src/main/java/com/suvo/aiko/core/agent/NumberedLines.kt` |
+| Repo 3 | `chat-engine/src/main/java/ai/antigem/domain/chat/TrajectoryParser.kt` | `app/src/main/java/com/suvo/aiko/core/agent/TrajectoryParser.kt` |
+| Repo 3 | `chat-engine/src/main/java/ai/antigem/domain/chat/TrajectoryProcessor.kt` | `app/src/main/java/com/suvo/aiko/core/agent/TrajectoryProcessor.kt` |
+| Repo 3 | `chat-engine/src/main/java/ai/antigem/domain/power/WorkPowerPolicy.kt` | `app/src/main/java/com/suvo/aiko/core/agent/WorkPowerPolicy.kt` |
+| Repo 3 | `chat-engine/src/main/java/ai/antigem/domain/updates/AgentUpdates.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AgentUpdates.kt` |
+| Repo 3 | `chat-models/src/main/java/ai/antigem/data/remote/dto/AgyPluginDto.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AikoHubPluginDto.kt` |
+| Repo 3 | `chat-models/src/main/java/ai/antigem/data/remote/dto/CloudCodeDto.kt` | `app/src/main/java/com/suvo/aiko/core/agent/CloudCodeDto.kt` |
+| Repo 3 | `chat-models/src/main/java/ai/antigem/data/remote/dto/CortexInteractionDto.kt` | `app/src/main/java/com/suvo/aiko/core/agent/CortexInteractionDto.kt` |
+| Repo 3 | `chat-models/src/main/java/ai/antigem/data/remote/dto/CortexTrajectoryDto.kt` | `app/src/main/java/com/suvo/aiko/core/agent/CortexTrajectoryDto.kt` |
+| Repo 3 | `chat-models/src/main/java/ai/antigem/domain/model/AgentKind.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AgentKind.kt` |
+| Repo 3 | `chat-models/src/main/java/ai/antigem/domain/model/AiModels.kt` | `app/src/main/java/com/suvo/aiko/core/agent/AiModels.kt` |
+| Repo 3 | `chat-models/src/main/java/ai/antigem/domain/model/ChatModels.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ChatModels.kt` |
+| Repo 3 | `chat-models/src/main/java/ai/antigem/domain/model/ChatTurnModels.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ChatTurnModels.kt` |
+| Repo 3 | `chat-models/src/main/java/ai/antigem/domain/model/ChoiceQuestionModels.kt` | `app/src/main/java/com/suvo/aiko/core/agent/ChoiceQuestionModels.kt` |
+| Repo 3 | `chat-models/src/main/java/ai/antigem/domain/model/RequestUsage.kt` | `app/src/main/java/com/suvo/aiko/core/agent/RequestUsage.kt` |
+| Repo 3 | `agy_ide_bridge/pkg/androidcerts/certs_android.go` | `bridge/pkg/androidcerts/certs_android.go` |
+| Repo 3 | `agy_ide_bridge/pkg/androidcerts/configure_other.go` | `bridge/pkg/androidcerts/configure_other.go` |
+| Repo 3 | `agy_ide_bridge/pkg/androidcerts/doc.go` | `bridge/pkg/androidcerts/doc.go` |
+| Repo 3 | `agy_ide_bridge/pkg/androiddns/configure_other.go` | `bridge/pkg/androiddns/configure_other.go` |
+| Repo 3 | `agy_ide_bridge/pkg/androiddns/dns_android.go` | `bridge/pkg/androiddns/dns_android.go` |
+| Repo 3 | `agy_ide_bridge/pkg/androiddns/doc.go` | `bridge/pkg/androiddns/doc.go` |
+| Repo 3 | `agy_ide_bridge/pkg/attention/attention.go` | `bridge/pkg/attention/attention.go` |
+| Repo 3 | `agy_ide_bridge/pkg/attention/attention_test.go` | `bridge/pkg/attention/attention_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/buildinfo/buildinfo.go` | `bridge/pkg/buildinfo/buildinfo.go` |
+| Repo 3 | `agy_ide_bridge/pkg/cliutil/release.go` | `bridge/pkg/cliutil/release.go` |
+| Repo 3 | `agy_ide_bridge/pkg/cliutil/release_test.go` | `bridge/pkg/cliutil/release_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/cliutil/uninstall.go` | `bridge/pkg/cliutil/uninstall.go` |
+| Repo 3 | `agy_ide_bridge/pkg/cliutil/uninstall_test.go` | `bridge/pkg/cliutil/uninstall_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/commands/tracker.go` | `bridge/pkg/commands/tracker.go` |
+| Repo 3 | `agy_ide_bridge/pkg/commands/tracker_test.go` | `bridge/pkg/commands/tracker_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/config/config.go` | `bridge/pkg/config/config.go` |
+| Repo 3 | `agy_ide_bridge/pkg/config/private_file.go` | `bridge/pkg/config/private_file.go` |
+| Repo 3 | `agy_ide_bridge/pkg/git/service.go` | `bridge/pkg/git/service.go` |
+| Repo 3 | `agy_ide_bridge/pkg/git/service_test.go` | `bridge/pkg/git/service_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/handlers/agy_accounts.go` | `bridge/pkg/handlers/AikoHub_accounts.go` |
+| Repo 3 | `agy_ide_bridge/pkg/handlers/agy_accounts_watch_linux.go` | `bridge/pkg/handlers/AikoHub_accounts_watch_linux.go` |
+| Repo 3 | `agy_ide_bridge/pkg/handlers/agy_accounts_watch_other.go` | `bridge/pkg/handlers/AikoHub_accounts_watch_other.go` |
+| Repo 3 | `agy_ide_bridge/pkg/handlers/agy_cli.go` | `bridge/pkg/handlers/AikoHub_cli.go` |
+| Repo 3 | `agy_ide_bridge/pkg/handlers/agy_cli_test.go` | `bridge/pkg/handlers/AikoHub_cli_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/handlers/agy_diag.go` | `bridge/pkg/handlers/AikoHub_diag.go` |
+| Repo 3 | `agy_ide_bridge/pkg/handlers/agy_release.go` | `bridge/pkg/handlers/AikoHub_release.go` |
+| Repo 3 | `agy_ide_bridge/pkg/handlers/agy_step.go` | `bridge/pkg/handlers/AikoHub_step.go` |
+| Repo 3 | `agy_ide_bridge/pkg/handlers/agy_step_test.go` | `bridge/pkg/handlers/AikoHub_step_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/handlers/debug_report.go` | `bridge/pkg/handlers/debug_report.go` |
+| Repo 3 | `agy_ide_bridge/pkg/handlers/debug_report_test.go` | `bridge/pkg/handlers/debug_report_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/handlers/fs_explorer.go` | `bridge/pkg/handlers/fs_explorer.go` |
+| Repo 3 | `agy_ide_bridge/pkg/handlers/fs_explorer_test.go` | `bridge/pkg/handlers/fs_explorer_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/handlers/fs_site.go` | `bridge/pkg/handlers/fs_site.go` |
+| Repo 3 | `agy_ide_bridge/pkg/handlers/fs_space_other.go` | `bridge/pkg/handlers/fs_space_other.go` |
+| Repo 3 | `agy_ide_bridge/pkg/handlers/fs_space_unix.go` | `bridge/pkg/handlers/fs_space_unix.go` |
+| Repo 3 | `agy_ide_bridge/pkg/handlers/fs_space_windows.go` | `bridge/pkg/handlers/fs_space_windows.go` |
+| Repo 3 | `agy_ide_bridge/pkg/handlers/fs_storage.go` | `bridge/pkg/handlers/fs_storage.go` |
+| Repo 3 | `agy_ide_bridge/pkg/handlers/fs_storage_test.go` | `bridge/pkg/handlers/fs_storage_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/handlers/git_handlers.go` | `bridge/pkg/handlers/git_handlers.go` |
+| Repo 3 | `agy_ide_bridge/pkg/handlers/handlers.go` | `bridge/pkg/handlers/handlers.go` |
+| Repo 3 | `agy_ide_bridge/pkg/handlers/ide_tree_read_test.go` | `bridge/pkg/handlers/ide_tree_read_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/handlers/project_search.go` | `bridge/pkg/handlers/project_search.go` |
+| Repo 3 | `agy_ide_bridge/pkg/handlers/remote_handlers.go` | `bridge/pkg/handlers/remote_handlers.go` |
+| Repo 3 | `agy_ide_bridge/pkg/handlers/restore_limits_test.go` | `bridge/pkg/handlers/restore_limits_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/headless/config_linux.go` | `bridge/pkg/headless/config_linux.go` |
+| Repo 3 | `agy_ide_bridge/pkg/headless/service_linux.go` | `bridge/pkg/headless/service_linux.go` |
+| Repo 3 | `agy_ide_bridge/pkg/headless/service_linux_test.go` | `bridge/pkg/headless/service_linux_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/headless/unsupported.go` | `bridge/pkg/headless/unsupported.go` |
+| Repo 3 | `agy_ide_bridge/pkg/models/git_types.go` | `bridge/pkg/models/git_types.go` |
+| Repo 3 | `agy_ide_bridge/pkg/models/types.go` | `bridge/pkg/models/types.go` |
+| Repo 3 | `agy_ide_bridge/pkg/nativehost/nativehost.go` | `bridge/pkg/nativehost/nativehost.go` |
+| Repo 3 | `agy_ide_bridge/pkg/nativehost/nativehost_test.go` | `bridge/pkg/nativehost/nativehost_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/nativehost/socket_unix.go` | `bridge/pkg/nativehost/socket_unix.go` |
+| Repo 3 | `agy_ide_bridge/pkg/nativehost/socket_windows.go` | `bridge/pkg/nativehost/socket_windows.go` |
+| Repo 3 | `agy_ide_bridge/pkg/preview/preview.go` | `bridge/pkg/preview/preview.go` |
+| Repo 3 | `agy_ide_bridge/pkg/procgroup/doc.go` | `bridge/pkg/procgroup/doc.go` |
+| Repo 3 | `agy_ide_bridge/pkg/procgroup/procgroup_unix.go` | `bridge/pkg/procgroup/procgroup_unix.go` |
+| Repo 3 | `agy_ide_bridge/pkg/procgroup/procgroup_windows.go` | `bridge/pkg/procgroup/procgroup_windows.go` |
+| Repo 3 | `agy_ide_bridge/pkg/runlog/runlog.go` | `bridge/pkg/runlog/runlog.go` |
+| Repo 3 | `agy_ide_bridge/pkg/scanner/scanner.go` | `bridge/pkg/scanner/scanner.go` |
+| Repo 3 | `agy_ide_bridge/pkg/storage/host.go` | `bridge/pkg/storage/host.go` |
+| Repo 3 | `agy_ide_bridge/pkg/storage/mounts.go` | `bridge/pkg/storage/mounts.go` |
+| Repo 3 | `agy_ide_bridge/pkg/storage/recovery.go` | `bridge/pkg/storage/recovery.go` |
+| Repo 3 | `agy_ide_bridge/pkg/storage/scan.go` | `bridge/pkg/storage/scan.go` |
+| Repo 3 | `agy_ide_bridge/pkg/storage/stat_unix.go` | `bridge/pkg/storage/stat_unix.go` |
+| Repo 3 | `agy_ide_bridge/pkg/storage/stat_windows.go` | `bridge/pkg/storage/stat_windows.go` |
+| Repo 3 | `agy_ide_bridge/pkg/storage/storage_test.go` | `bridge/pkg/storage/storage_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/ws/hub.go` | `bridge/pkg/ws/hub.go` |
 
-### F03 — Conversation Storage, Branch Tree & Persistent Memory (SQLite + FTS4 + Room)
+## F03 — Conversation Storage, Branch Tree, Checkpoints & FTS4 Memory
 - **Status:** `[ ] PENDING`
-- **Source Files:**
-  - `your-friend`: `core/memory/*` (9 files: `SqlMemoryStore`, `MemoryRanker`, `MemoryExtractor`, `SecretFilter`, `ContextCompactor`), `data/DbHelper.java`, `data/ConversationStore.java`
-  - `zafiro`: `app/conversation/*` (`ConversationBranchTree.kt`, Room entities/DAOs)
-- **New Aiko Files:**
-  - `com/suvo/aiko/data/db/AikoDatabase.kt` (Room DB: `aiko_chat.db`)
-  - `com/suvo/aiko/data/db/ConversationBranchTree.kt`
-  - `com/suvo/aiko/core/memory/*` (`AikoMemoryStore.kt`, `MemoryRanker.kt`, `MemoryExtractor.kt`, `SecretFilter.kt`, `ContextCompactor.kt`)
+- **New Aiko Screen:** AikoChatDrawer (threads + branch tree) + AikoMemoryScreen
 - **Permissions:** None
-- **Services:** None
+- **Services / Components:** None
 - **Dependencies:** `androidx.room:room-runtime:2.7.2`, `room-ktx:2.7.2`, `ksp(room-compiler)`
-- **New Screen:** Chat Drawer (threads + branch navigator) & `AikoMemoryScreen` (search, pin, edit, delete memories).
+- **Mapped Source Files (74 files, exact 1-to-1):**
 
----
+| Source | Exact Source File | New Aiko File |
+| :--- | :--- | :--- |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/memory/ContextCompactor.java` | `app/src/main/java/com/suvo/aiko/core/memory/ContextCompactor.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/memory/InMemoryMemoryStore.java` | `app/src/main/java/com/suvo/aiko/core/memory/InMemoryMemoryStore.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/memory/MemoryCategory.java` | `app/src/main/java/com/suvo/aiko/core/memory/MemoryCategory.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/memory/MemoryEntry.java` | `app/src/main/java/com/suvo/aiko/core/memory/MemoryEntry.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/memory/MemoryExtractor.java` | `app/src/main/java/com/suvo/aiko/core/memory/MemoryExtractor.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/memory/MemoryRanker.java` | `app/src/main/java/com/suvo/aiko/core/memory/MemoryRanker.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/memory/MemoryStore.java` | `app/src/main/java/com/suvo/aiko/core/memory/MemoryStore.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/memory/SecretFilter.java` | `app/src/main/java/com/suvo/aiko/core/memory/SecretFilter.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/memory/TokenEstimator.java` | `app/src/main/java/com/suvo/aiko/core/memory/TokenEstimator.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/data/ConversationRepo.java` | `app/src/main/java/com/suvo/aiko/core/memory/ConversationRepo.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/data/SqlMemoryStore.java` | `app/src/main/java/com/suvo/aiko/core/memory/SqlMemoryStore.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/tools/MemorySkillTools.java` | `app/src/main/java/com/suvo/aiko/core/memory/MemorySkillTools.java` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/ConversationTurnState.kt` | `app/src/main/java/com/suvo/aiko/core/memory/ConversationTurnState.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/buildin/impl/MemoryBuiltin.kt` | `app/src/main/java/com/suvo/aiko/core/memory/MemoryBuiltin.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/compaction/Compactor.kt` | `app/src/main/java/com/suvo/aiko/core/memory/Compactor.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/compaction/CompactorPrompts.kt` | `app/src/main/java/com/suvo/aiko/core/memory/CompactorPrompts.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/compaction/ContextPruner.kt` | `app/src/main/java/com/suvo/aiko/core/memory/ContextPruner.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/masking/MaskingHook.kt` | `app/src/main/java/com/suvo/aiko/core/memory/MaskingHook.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/masking/SessionMasker.kt` | `app/src/main/java/com/suvo/aiko/core/memory/SessionMasker.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/settings/MemoryMutationResult.kt` | `app/src/main/java/com/suvo/aiko/core/memory/MemoryMutationResult.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/app/conversation/ConversationBranchTree.kt` | `app/src/main/java/com/suvo/aiko/core/memory/ConversationBranchTree.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/app/conversation/ConversationDao.kt` | `app/src/main/java/com/suvo/aiko/core/memory/ConversationDao.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/app/conversation/ConversationDatabase.kt` | `app/src/main/java/com/suvo/aiko/core/memory/ConversationDatabase.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/app/conversation/ConversationEntities.kt` | `app/src/main/java/com/suvo/aiko/core/memory/ConversationEntities.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/app/conversation/ConversationFormatter.kt` | `app/src/main/java/com/suvo/aiko/core/memory/ConversationFormatter.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/app/conversation/ConversationMigrations.kt` | `app/src/main/java/com/suvo/aiko/core/memory/ConversationMigrations.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/app/conversation/ConversationPersister.kt` | `app/src/main/java/com/suvo/aiko/core/memory/ConversationPersister.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/app/conversation/ConversationRepo.kt` | `app/src/main/java/com/suvo/aiko/core/memory/ConversationRepo.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/app/conversation/ConversationSearchRepo.kt` | `app/src/main/java/com/suvo/aiko/core/memory/ConversationSearchRepo.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/app/conversation/RoomConversationStore_Tmp.kt` | `app/src/main/java/com/suvo/aiko/core/memory/RoomConversationStore_Tmp.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/app/conversation/SearchSnippetHelper.kt` | `app/src/main/java/com/suvo/aiko/core/memory/SearchSnippetHelper.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/mod/feat/oppo/subhooks/ResetConversationSignalHook.kt` | `app/src/main/java/com/suvo/aiko/core/memory/ResetConversationSignalHook.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/repo/MemorySettingsCodec.kt` | `app/src/main/java/com/suvo/aiko/core/memory/MemorySettingsCodec.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/runtime/service/HostConversationProjector.kt` | `app/src/main/java/com/suvo/aiko/core/memory/HostConversationProjector.kt` |
+| Repo 2 | `business/api/src/commonMain/kotlin/com/niki914/zafiro/api/model/Conversation.kt` | `app/src/main/java/com/suvo/aiko/core/memory/Conversation.kt` |
+| Repo 2 | `business/agent/src/main/java/com/niki914/zafiro/business/agent/ConversationReducer.kt` | `app/src/main/java/com/suvo/aiko/core/memory/ConversationReducer.kt` |
+| Repo 2 | `business/agent/src/main/java/com/niki914/zafiro/business/agent/ConversationStore_Tmp.kt` | `app/src/main/java/com/suvo/aiko/core/memory/ConversationStore_Tmp.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/conversation/Conversation.kt` | `app/src/main/java/com/suvo/aiko/core/memory/Conversation.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/conversation/JsonSessionCodec.kt` | `app/src/main/java/com/suvo/aiko/core/memory/JsonSessionCodec.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/conversation/RealConversation.kt` | `app/src/main/java/com/suvo/aiko/core/memory/RealConversation.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/conversation/SessionCodec.kt` | `app/src/main/java/com/suvo/aiko/core/memory/SessionCodec.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/claude/ClaudeTranscript.kt` | `app/src/main/java/com/suvo/aiko/core/memory/ClaudeTranscript.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/codex/CodexTranscript.kt` | `app/src/main/java/com/suvo/aiko/core/memory/CodexTranscript.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/dsh/DshTranscript.kt` | `app/src/main/java/com/suvo/aiko/core/memory/DshTranscript.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/opencode/OpenCodeTranscript.kt` | `app/src/main/java/com/suvo/aiko/core/memory/OpenCodeTranscript.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/audio/AgyAudioTranscriptionManager.kt` | `app/src/main/java/com/suvo/aiko/core/memory/AikoHubAudioTranscriptionManager.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/checkpoint/ProjectCheckpoints.kt` | `app/src/main/java/com/suvo/aiko/core/memory/ProjectCheckpoints.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/memory/AgentMemory.kt` | `app/src/main/java/com/suvo/aiko/core/memory/AgentMemory.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/memory/MemoryBridgeClient.kt` | `app/src/main/java/com/suvo/aiko/core/memory/MemoryBridgeClient.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/memory/MemoryPage.kt` | `app/src/main/java/com/suvo/aiko/core/memory/MemoryPage.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/memory/MemorySync.kt` | `app/src/main/java/com/suvo/aiko/core/memory/MemorySync.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/memory/PagedTurns.kt` | `app/src/main/java/com/suvo/aiko/core/memory/PagedTurns.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/remote/services/AgyConversationService.kt` | `app/src/main/java/com/suvo/aiko/core/memory/AikoHubConversationService.kt` |
+| Repo 3 | `chat-models/src/main/java/ai/antigem/domain/model/Conversation.kt` | `app/src/main/java/com/suvo/aiko/core/memory/Conversation.kt` |
+| Repo 3 | `agy_ide_bridge/pkg/checkpoint/checkpoint_test.go` | `bridge/pkg/checkpoint/checkpoint_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/checkpoint/cleanup.go` | `bridge/pkg/checkpoint/cleanup.go` |
+| Repo 3 | `agy_ide_bridge/pkg/checkpoint/git.go` | `bridge/pkg/checkpoint/git.go` |
+| Repo 3 | `agy_ide_bridge/pkg/checkpoint/http.go` | `bridge/pkg/checkpoint/http.go` |
+| Repo 3 | `agy_ide_bridge/pkg/checkpoint/snapshot.go` | `bridge/pkg/checkpoint/snapshot.go` |
+| Repo 3 | `agy_ide_bridge/pkg/checkpoint/store.go` | `bridge/pkg/checkpoint/store.go` |
+| Repo 3 | `agy_ide_bridge/pkg/claude/transcripts.go` | `bridge/pkg/claude/transcripts.go` |
+| Repo 3 | `agy_ide_bridge/pkg/dsh/transcript_preview.go` | `bridge/pkg/dsh/transcript_preview.go` |
+| Repo 3 | `agy_ide_bridge/pkg/dsh/transcript_preview_test.go` | `bridge/pkg/dsh/transcript_preview_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/handlers/agy_memory.go` | `bridge/pkg/handlers/AikoHub_memory.go` |
+| Repo 3 | `agy_ide_bridge/pkg/memory/blocks.go` | `bridge/pkg/memory/blocks.go` |
+| Repo 3 | `agy_ide_bridge/pkg/memory/context.go` | `bridge/pkg/memory/context.go` |
+| Repo 3 | `agy_ide_bridge/pkg/memory/history.go` | `bridge/pkg/memory/history.go` |
+| Repo 3 | `agy_ide_bridge/pkg/memory/history_reliability_test.go` | `bridge/pkg/memory/history_reliability_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/memory/history_state.go` | `bridge/pkg/memory/history_state.go` |
+| Repo 3 | `agy_ide_bridge/pkg/memory/history_stream.go` | `bridge/pkg/memory/history_stream.go` |
+| Repo 3 | `agy_ide_bridge/pkg/memory/http.go` | `bridge/pkg/memory/http.go` |
+| Repo 3 | `agy_ide_bridge/pkg/memory/memory_test.go` | `bridge/pkg/memory/memory_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/memory/store.go` | `bridge/pkg/memory/store.go` |
+| Repo 3 | `agy_ide_bridge/pkg/transcript/parser.go` | `bridge/pkg/transcript/parser.go` |
 
-### F04 — Cloud LLM Providers & Secure Key Storage
+## F04 — Cloud LLM Providers & AndroidKeyStore AES-GCM Key Vault
 - **Status:** `[ ] PENDING`
-- **Source Files:**
-  - `your-friend`: `data/ProviderStore.java`, `core/llm/OpenAiClient.java`, `core/llm/AnthropicClient.java`
-  - `antigem`: `data/agent/agy/AgyProvider.kt` (AndroidKeyStore AES-GCM encryption), `data/agent/codex/CodexProviders.kt` (`@provider/model` routing, per-model context/reasoning efforts/vision, connection test, model fetch)
-- **New Aiko Files:**
-  - `com/suvo/aiko/data/providers/AikoProviderStore.kt`
-  - `com/suvo/aiko/data/providers/AikoKeyVault.kt` (AndroidKeyStore AES-GCM)
-  - `com/suvo/aiko/data/providers/ProviderModels.kt`
+- **New Aiko Screen:** AikoProvidersScreen (add/edit/test providers, model fetch, reasoning effort)
 - **Permissions:** `INTERNET`
-- **Services:** None
-- **Dependencies:** `okhttp`, `kotlinx-serialization-json`
-- **New Screen:** `AikoProvidersScreen` (add/edit/test providers, fetch models, set default & reasoning effort).
+- **Services / Components:** None
+- **Dependencies:** `okhttp:4.12.0`, `kotlinx-serialization-json`
+- **Mapped Source Files (29 files, exact 1-to-1):**
 
----
+| Source | Exact Source File | New Aiko File |
+| :--- | :--- | :--- |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/llm/ProviderConfig.java` | `app/src/main/java/com/suvo/aiko/data/providers/ProviderConfig.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/tools/CapabilityProvider.java` | `app/src/main/java/com/suvo/aiko/data/providers/CapabilityProvider.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/data/ProviderRepo.java` | `app/src/main/java/com/suvo/aiko/data/providers/ProviderRepo.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/files/CaptureProvider.java` | `app/src/main/java/com/suvo/aiko/data/providers/CaptureProvider.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/files/WorkspaceProvider.java` | `app/src/main/java/com/suvo/aiko/data/providers/WorkspaceProvider.java` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/device/AppInfoProvider.kt` | `app/src/main/java/com/suvo/aiko/data/providers/AppInfoProvider.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/envcontext/DeviceStateProvider.kt` | `app/src/main/java/com/suvo/aiko/data/providers/DeviceStateProvider.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/app/env/AndroidDeviceStateProvider.kt` | `app/src/main/java/com/suvo/aiko/data/providers/AndroidDeviceStateProvider.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/mod/dynamic/HookProvider.kt` | `app/src/main/java/com/suvo/aiko/data/providers/HookProvider.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/mod/feat/BaseConfigProvider.kt` | `app/src/main/java/com/suvo/aiko/data/providers/BaseConfigProvider.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/mod/feat/hyper/XiaoaiConfigProvider.kt` | `app/src/main/java/com/suvo/aiko/data/providers/XiaoaiConfigProvider.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/mod/feat/oppo/BreenoConfigProvider.kt` | `app/src/main/java/com/suvo/aiko/data/providers/BreenoConfigProvider.kt` |
+| Repo 2 | `libs/libterm/libterm-backend-libsu/src/main/java/com/niki914/libterm/backend/libsu/LibsuPrivilegeProvider.kt` | `app/src/main/java/com/suvo/aiko/data/providers/LibsuPrivilegeProvider.kt` |
+| Repo 2 | `libs/libterm/libterm-backend-shizuku/src/main/java/com/niki914/libterm/backend/shizuku/ShizukuPrivilegeProvider.kt` | `app/src/main/java/com/suvo/aiko/data/providers/ShizukuPrivilegeProvider.kt` |
+| Repo 2 | `libs/libterm/libterm-core/src/commonMain/kotlin/com/niki914/libterm/PrivilegeProvider.kt` | `app/src/main/java/com/suvo/aiko/data/providers/PrivilegeProvider.kt` |
+| Repo 2 | `libs/libterm/libterm-runtime/src/main/java/com/niki914/libterm/runtime/internal/RuntimePrivilegeProvider.kt` | `app/src/main/java/com/suvo/aiko/data/providers/RuntimePrivilegeProvider.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/agy/AgyProvider.kt` | `app/src/main/java/com/suvo/aiko/data/providers/AikoHubProvider.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/codex/CodexProviders.kt` | `app/src/main/java/com/suvo/aiko/data/providers/CodexProviders.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/files/AntiGemDocumentsProvider.kt` | `app/src/main/java/com/suvo/aiko/data/providers/AikoDocumentsProvider.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/files/AntiGemFileProvider.kt` | `app/src/main/java/com/suvo/aiko/data/providers/AikoFileProvider.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/vscreen/VScreenBinderProvider.kt` | `app/src/main/java/com/suvo/aiko/data/providers/VScreenBinderProvider.kt` |
+| Repo 3 | `agy_ide_bridge/pkg/claude/providers.go` | `bridge/pkg/claude/providers.go` |
+| Repo 3 | `agy_ide_bridge/pkg/claude/providers_test.go` | `bridge/pkg/claude/providers_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/codex/providers.go` | `bridge/pkg/codex/providers.go` |
+| Repo 3 | `agy_ide_bridge/pkg/codex/providers_test.go` | `bridge/pkg/codex/providers_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/dsh/providers.go` | `bridge/pkg/dsh/providers.go` |
+| Repo 3 | `agy_ide_bridge/pkg/hub/provider.go` | `bridge/pkg/hub/provider.go` |
+| Repo 3 | `agy_ide_bridge/pkg/opencode/providers.go` | `bridge/pkg/opencode/providers.go` |
+| Repo 3 | `agy_ide_bridge/pkg/opencode/providers_test.go` | `bridge/pkg/opencode/providers_test.go` |
 
-### F05 — On-Device Inbuilt Offline LLM (LiteRT-LM GPU/CPU)
+## F05 — On-Device Inbuilt Offline LLM (LiteRT-LM GPU/CPU + Model Downloader)
 - **Status:** `[ ] PENDING`
-- **Source Files:**
-  - `antigem`: `data/localllm/LocalLlm.kt`, `LocalLlmEngine.kt` (LiteRT-LM `0.18.1`, dynamic `System.load` of `liblitertlm_jni.so`, `Backend.GPU()` with `Backend.CPU()` fallback, GPU vision TGA encoder, `MAX_SLOTS=2` KV cache, 10-min idle unload, Gemma 4 thinking stream), `LocalLlmBridgeClient.kt`, `data/agent/local/LocalChatBackend.kt`, `agy_ide_bridge/pkg/localllm/localllm.go` + `download.go` (runtime AAR fetcher + model catalog: Gemma 4 E2B/E4B, Qwen2.5 1.5B, Gemma 3n E2B/E4B, custom `.litertlm` URL)
-- **New Aiko Files:**
-  - `com/suvo/aiko/localllm/AikoLocalLlmEngine.kt`
-  - `com/suvo/aiko/localllm/AikoLocalLlmDownloader.kt` (pure Kotlin AAR `.so` + Hugging Face `.litertlm` downloader with progress & cancel, no Go bridge required for offline chat)
-  - `com/suvo/aiko/localllm/AikoLocalLlmCatalog.kt`
-  - `com/suvo/aiko/localllm/AikoLocalLlmClient.kt` (plugs directly into `AikoLlmClient` interface)
-- **Permissions:** `INTERNET`, `FOREGROUND_SERVICE_DATA_SYNC` (for large model downloads)
-- **Services:** Download foreground service
-- **Dependencies:** `com.google.ai.edge.litertlm:litertlm-android:0.18.1` (with `excludes += "**/liblitertlm_jni.so"` in `packaging.jniLibs` so APK stays small)
-- **New Screen:** `AikoLocalModelsScreen` (runtime install, model catalog download/cancel/delete, HF token for gated models, GPU/CPU toggle, context slider, custom URL).
+- **New Aiko Screen:** AikoLocalModelsScreen (runtime install, model catalog, HF token, GPU/CPU toggle, context slider)
+- **Permissions:** `INTERNET`, `FOREGROUND_SERVICE_DATA_SYNC`
+- **Services / Components:** `AikoModelDownloadService`
+- **Dependencies:** `com.google.ai.edge.litertlm:litertlm-android:0.18.1 (exclude liblitertlm_jni.so from APK, download at runtime)`
+- **Mapped Source Files (8 files, exact 1-to-1):**
 
----
+| Source | Exact Source File | New Aiko File |
+| :--- | :--- | :--- |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/local/LocalAgentPreferences.kt` | `app/src/main/java/com/suvo/aiko/localllm/LocalAgentPreferences.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/local/LocalChatBackend.kt` | `app/src/main/java/com/suvo/aiko/localllm/LocalChatBackend.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/local/LocalChatStore.kt` | `app/src/main/java/com/suvo/aiko/localllm/LocalChatStore.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/localllm/LocalLlm.kt` | `app/src/main/java/com/suvo/aiko/localllm/LocalLlm.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/localllm/LocalLlmBridgeClient.kt` | `app/src/main/java/com/suvo/aiko/localllm/LocalLlmBridgeClient.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/localllm/LocalLlmEngine.kt` | `app/src/main/java/com/suvo/aiko/localllm/LocalLlmEngine.kt` |
+| Repo 3 | `agy_ide_bridge/pkg/localllm/download.go` | `bridge/pkg/localllm/download.go` |
+| Repo 3 | `agy_ide_bridge/pkg/localllm/localllm.go` | `bridge/pkg/localllm/localllm.go` |
 
-### F06 — Virtual-First Shizuku Device Control & Display Isolation
+## F06 — Virtual-First Shizuku Virtual Display, Input Injection & Wireless ADB Pairing
 - **Status:** `[ ] PENDING`
-- **Source Files:**
-  - `zafiro`: `libs/shizuku/src/main/aidl/.../IShizukuVirtualDisplayService.aidl`, `ShizukuVirtualDisplayService.kt` (`createVirtualDisplay`, `setDisplayImePolicy`, `isForegroundOnMain`, `startActivityAsUser`, `InputInjector` via `InputManagerGlobal.injectInputEvent` + `setDisplayId`, `HostDeathWatcher`), `VirtualDisplayController.kt`, `app/screen/VirtualDisplayFrames.kt`, `VirtualDisplayTouchLayout.kt`, `PhoneScreenAccess.kt`, `assets/skills/phone-use/SKILL.md`
-  - `antigem`: `data/adb/*` (wireless ADB pairing service), `data/vscreen/*`
-- **New Aiko Files:**
-  - `com/suvo/aiko/device/shizuku/IAikoVirtualDisplayService.aidl`
-  - `com/suvo/aiko/device/shizuku/AikoVirtualDisplayService.kt`
-  - `com/suvo/aiko/device/shizuku/AikoVirtualDisplayController.kt`
-  - `com/suvo/aiko/device/adb/AikoAdbPairingService.kt`
-  - `com/suvo/aiko/tools/AikoVirtualDisplayTools.kt`
-- **Permissions:** `SYSTEM_ALERT_WINDOW`, `WRITE_SECURE_SETTINGS` (optional ADB connect), `QUERY_ALL_PACKAGES`
-- **Services / Providers:** `rikka.shizuku.ShizukuProvider`, `AikoAdbPairingService`
+- **New Aiko Screen:** AikoControlHub (live virtual display preview, touch pass-through, app launcher, ADB/Shizuku status)
+- **Permissions:** `SYSTEM_ALERT_WINDOW`, `WRITE_SECURE_SETTINGS (optional ADB)`, `QUERY_ALL_PACKAGES`
+- **Services / Components:** `rikka.shizuku.ShizukuProvider`, `AikoVirtualDisplayService (:vd_service)`, `AikoAdbPairingService`, `AikoVScreenBinderProvider`
 - **Dependencies:** `dev.rikka.shizuku:api:13.1.5`, `dev.rikka.shizuku:provider:13.1.5`
-- **New Screen:** `AikoControlScreen` (live Virtual Display preview card, touch pass-through, app picker, Shizuku/ADB status).
+- **Mapped Source Files (21 files, exact 1-to-1):**
 
----
+| Source | Exact Source File | New Aiko File |
+| :--- | :--- | :--- |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/app/screen/PhoneScreenAccess.kt` | `app/src/main/java/com/suvo/aiko/device/virtualdisplay/PhoneScreenAccess.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/app/screen/RecentVirtualDisplayAppsStore.kt` | `app/src/main/java/com/suvo/aiko/device/virtualdisplay/RecentVirtualDisplayAppsStore.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/app/screen/VirtualDisplayAppPicker.kt` | `app/src/main/java/com/suvo/aiko/device/virtualdisplay/VirtualDisplayAppPicker.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/app/screen/VirtualDisplayCard.kt` | `app/src/main/java/com/suvo/aiko/device/virtualdisplay/VirtualDisplayCard.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/app/screen/VirtualDisplayFrames.kt` | `app/src/main/java/com/suvo/aiko/device/virtualdisplay/VirtualDisplayFrames.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/app/screen/VirtualDisplayScreen.kt` | `app/src/main/java/com/suvo/aiko/device/virtualdisplay/VirtualDisplayScreen.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/app/screen/VirtualDisplayTouchLayout.kt` | `app/src/main/java/com/suvo/aiko/device/virtualdisplay/VirtualDisplayTouchLayout.kt` |
+| Repo 2 | `libs/shizuku/src/main/aidl/com/niki914/shizuku/display/IShizukuVirtualDisplayService.aidl` | `app/src/main/java/com/suvo/aiko/device/virtualdisplay/IShizukuVirtualDisplayService.aidl` |
+| Repo 2 | `libs/shizuku/src/main/java/com/niki914/shizuku/display/ShizukuVirtualDisplayService.kt` | `app/src/main/java/com/suvo/aiko/device/virtualdisplay/ShizukuVirtualDisplayService.kt` |
+| Repo 2 | `libs/shizuku/src/main/java/com/niki914/shizuku/display/VirtualDisplayController.kt` | `app/src/main/java/com/suvo/aiko/device/virtualdisplay/VirtualDisplayController.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/adb/AdbConnectManager.kt` | `app/src/main/java/com/suvo/aiko/device/virtualdisplay/AdbConnectManager.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/adb/AdbPairingService.kt` | `app/src/main/java/com/suvo/aiko/device/virtualdisplay/AdbPairingService.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/adb/DeviceAccess.kt` | `app/src/main/java/com/suvo/aiko/device/virtualdisplay/DeviceAccess.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/adb/DeviceShellService.kt` | `app/src/main/java/com/suvo/aiko/device/virtualdisplay/DeviceShellService.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/adb/RootShell.kt` | `app/src/main/java/com/suvo/aiko/device/virtualdisplay/RootShell.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/adb/ShizukuShell.kt` | `app/src/main/java/com/suvo/aiko/device/virtualdisplay/ShizukuShell.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/vscreen/VScreen.kt` | `app/src/main/java/com/suvo/aiko/device/virtualdisplay/VScreen.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/vscreen/VScreenHidden.kt` | `app/src/main/java/com/suvo/aiko/device/virtualdisplay/VScreenHidden.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/vscreen/VScreenMain.kt` | `app/src/main/java/com/suvo/aiko/device/virtualdisplay/VScreenMain.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/vscreen/VScreenNotice.kt` | `app/src/main/java/com/suvo/aiko/device/virtualdisplay/VScreenNotice.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/vscreen/VScreenService.kt` | `app/src/main/java/com/suvo/aiko/device/virtualdisplay/VScreenService.kt` |
 
-### F07 — Multi-Display Accessibility, Screen Actions, Tap Indicator & Screen Capture
+## F07 — Multi-Display Accessibility, Screen Actions, Tap Indicator, Screen Capture & Shizuku Shell
 - **Status:** `[ ] PENDING`
-- **Source Files:**
-  - `your-friend`: `device/accessibility/AgentAccessibilityService.java`, `ScreenReader.java`, `ScreenActions.java`, `ScreenHistory.java`, `device/capture/ScreenCaptureService.java`, `ProjectionRequestActivity.java`, `device/TapIndicator.java`, `device/shizuku/ShellUserService.java`, `ShizukuManager.java`, `tools/ScreenTools.java`, `tools/ShizukuTools.java`, `device/lock/ScreenUnlocker.java`
-  - `zafiro`: `mod/feat/ZafiroAccessibilityService.kt` (Android 13+ per-display `event.displayId` routing), `accessibility/*` (9 files)
-- **New Aiko Files:**
-  - `com/suvo/aiko/device/accessibility/AikoAccessibilityService.kt`
-  - `com/suvo/aiko/device/accessibility/AikoScreenReader.kt`
-  - `com/suvo/aiko/device/accessibility/AikoScreenActions.kt`
-  - `com/suvo/aiko/device/accessibility/AikoScreenHistory.kt`
-  - `com/suvo/aiko/device/capture/AikoScreenCaptureService.kt`, `AikoProjectionActivity.kt`
-  - `com/suvo/aiko/device/shizuku/IAikoShellService.aidl`, `AikoShellUserService.kt`, `AikoShizukuManager.kt`
-  - `com/suvo/aiko/tools/AikoScreenTools.kt`
+- **New Aiko Screen:** AikoControlHub (accessibility toggle, screen capture consent, tap indicator, live node inspector)
 - **Permissions:** `BIND_ACCESSIBILITY_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PROJECTION`, `SYSTEM_ALERT_WINDOW`
-- **Services / Activities:** `AikoAccessibilityService`, `AikoScreenCaptureService`, `AikoProjectionActivity`
+- **Services / Components:** `AikoAccessibilityService`, `AikoScreenCaptureService`, `AikoProjectionActivity`, `AikoShellUserService`
 - **Dependencies:** `dev.rikka.shizuku:api:13.1.5`
-- **New Screen:** `AikoControlScreen` (Accessibility toggle, Screen Capture consent, Tap Indicator toggle, live element inspector).
+- **Mapped Source Files (58 files, exact 1-to-1):**
 
----
+| Source | Exact Source File | New Aiko File |
+| :--- | :--- | :--- |
+| Repo 1 | `app/src/main/java/com/suvo/agent/device/CameraCapture.java` | `app/src/main/java/com/suvo/aiko/device/control/CameraCapture.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/device/TapIndicator.java` | `app/src/main/java/com/suvo/aiko/device/control/TapIndicator.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/device/accessibility/AgentAccessibilityService.java` | `app/src/main/java/com/suvo/aiko/device/control/AgentAccessibilityService.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/device/accessibility/ScreenActions.java` | `app/src/main/java/com/suvo/aiko/device/control/ScreenActions.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/device/accessibility/ScreenHistory.java` | `app/src/main/java/com/suvo/aiko/device/control/ScreenHistory.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/device/accessibility/ScreenReader.java` | `app/src/main/java/com/suvo/aiko/device/control/ScreenReader.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/device/accessibility/ToastAttach.java` | `app/src/main/java/com/suvo/aiko/device/control/ToastAttach.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/device/capture/ProjectionRequestActivity.java` | `app/src/main/java/com/suvo/aiko/device/control/ProjectionRequestActivity.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/device/capture/ScreenCaptureService.java` | `app/src/main/java/com/suvo/aiko/device/control/ScreenCaptureService.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/device/lock/ScreenUnlocker.java` | `app/src/main/java/com/suvo/aiko/device/control/ScreenUnlocker.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/device/lock/UnlockSecret.java` | `app/src/main/java/com/suvo/aiko/device/control/UnlockSecret.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/device/shizuku/IShellService.java` | `app/src/main/java/com/suvo/aiko/device/control/IShellService.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/device/shizuku/ShellUserService.java` | `app/src/main/java/com/suvo/aiko/device/control/ShellUserService.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/device/shizuku/ShizukuManager.java` | `app/src/main/java/com/suvo/aiko/device/control/ShizukuManager.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/files/ShizukuFs.java` | `app/src/main/java/com/suvo/aiko/device/control/ShizukuFs.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/tools/ScreenTools.java` | `app/src/main/java/com/suvo/aiko/device/control/ScreenTools.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/tools/ShizukuTools.java` | `app/src/main/java/com/suvo/aiko/device/control/ShizukuTools.java` |
+| Repo 2 | `accessibility/src/main/java/com/niki914/zafiro/accessibility/driver/AccessibilityDriver.kt` | `app/src/main/java/com/suvo/aiko/device/control/AccessibilityDriver.kt` |
+| Repo 2 | `accessibility/src/main/java/com/niki914/zafiro/accessibility/port/A11yDisplayPort.kt` | `app/src/main/java/com/suvo/aiko/device/control/A11yDisplayPort.kt` |
+| Repo 2 | `accessibility/src/main/java/com/niki914/zafiro/accessibility/port/A11yDisplayScreen.kt` | `app/src/main/java/com/suvo/aiko/device/control/A11yDisplayScreen.kt` |
+| Repo 2 | `accessibility/src/main/java/com/niki914/zafiro/accessibility/port/DefaultDisplayPort.kt` | `app/src/main/java/com/suvo/aiko/device/control/DefaultDisplayPort.kt` |
+| Repo 2 | `accessibility/src/main/java/com/niki914/zafiro/accessibility/shell/ShellPointerDriver.kt` | `app/src/main/java/com/suvo/aiko/device/control/ShellPointerDriver.kt` |
+| Repo 2 | `accessibility/src/main/java/com/niki914/zafiro/accessibility/table/DisplayNodeTable.kt` | `app/src/main/java/com/suvo/aiko/device/control/DisplayNodeTable.kt` |
+| Repo 2 | `accessibility/src/main/java/com/niki914/zafiro/accessibility/tree/DisplayNodeExtractor.kt` | `app/src/main/java/com/suvo/aiko/device/control/DisplayNodeExtractor.kt` |
+| Repo 2 | `accessibility/src/main/java/com/niki914/zafiro/accessibility/tree/PruningRules.kt` | `app/src/main/java/com/suvo/aiko/device/control/PruningRules.kt` |
+| Repo 2 | `accessibility/src/main/java/com/niki914/zafiro/accessibility/tree/TreeFormatter.kt` | `app/src/main/java/com/suvo/aiko/device/control/TreeFormatter.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/ScreenCaptureIngestor.kt` | `app/src/main/java/com/suvo/aiko/device/control/ScreenCaptureIngestor.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/buildin/impl/ScreenToolSupport.kt` | `app/src/main/java/com/suvo/aiko/device/control/ScreenToolSupport.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/mod/feat/ZafiroAccessibilityService.kt` | `app/src/main/java/com/suvo/aiko/device/control/AikoAccessibilityService.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/mod/feat/hyper/subhooks/CaptureInputHook.kt` | `app/src/main/java/com/suvo/aiko/device/control/CaptureInputHook.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/mod/feat/hyper/subhooks/CaptureResponseTargetHook.kt` | `app/src/main/java/com/suvo/aiko/device/control/CaptureResponseTargetHook.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/mod/feat/oppo/subhooks/CaptureInputHook.kt` | `app/src/main/java/com/suvo/aiko/device/control/CaptureInputHook.kt` |
+| Repo 2 | `business/permission/src/main/kotlin/com/niki914/zafiro/business/permission/ShizukuHandler.kt` | `app/src/main/java/com/suvo/aiko/device/control/ShizukuHandler.kt` |
+| Repo 2 | `libs/shizuku/src/main/java/com/niki914/shizuku/ShizukuClient.kt` | `app/src/main/java/com/suvo/aiko/device/control/ShizukuClient.kt` |
+| Repo 2 | `libs/shizuku/src/main/java/com/niki914/shizuku/ShizukuExecResult.kt` | `app/src/main/java/com/suvo/aiko/device/control/ShizukuExecResult.kt` |
+| Repo 2 | `libs/shizuku/src/main/java/com/niki914/shizuku/display/DisplayFlags.kt` | `app/src/main/java/com/suvo/aiko/device/control/DisplayFlags.kt` |
+| Repo 2 | `libs/shizuku/src/main/java/com/niki914/shizuku/internal/CoroutinesUtil.kt` | `app/src/main/java/com/suvo/aiko/device/control/CoroutinesUtil.kt` |
+| Repo 2 | `libs/shizuku/src/main/java/com/niki914/shizuku/internal/RealShizukuClient.kt` | `app/src/main/java/com/suvo/aiko/device/control/RealShizukuClient.kt` |
+| Repo 2 | `libs/shizuku/src/main/java/com/niki914/shizuku/privileged/HostDeathWatcher.kt` | `app/src/main/java/com/suvo/aiko/device/control/HostDeathWatcher.kt` |
+| Repo 2 | `libs/shizuku/src/main/java/com/niki914/shizuku/privileged/ShellContext.kt` | `app/src/main/java/com/suvo/aiko/device/control/ShellContext.kt` |
+| Repo 2 | `libs/shizuku/src/main/java/com/niki914/shizuku/service/ShizukuUserServiceConnection.kt` | `app/src/main/java/com/suvo/aiko/device/control/ShizukuUserServiceConnection.kt` |
+| Repo 2 | `libs/shizuku/src/main/java/com/niki914/shizuku/service/ShizukuUserServiceManager.kt` | `app/src/main/java/com/suvo/aiko/device/control/ShizukuUserServiceManager.kt` |
+| Repo 2 | `libs/libterm/libterm-backend-shizuku/src/main/aidl/com/niki914/libterm/backend/shizuku/ILibTermShizukuShellCallback.aidl` | `app/src/main/java/com/suvo/aiko/device/control/ILibTermShizukuShellCallback.aidl` |
+| Repo 2 | `libs/libterm/libterm-backend-shizuku/src/main/aidl/com/niki914/libterm/backend/shizuku/ILibTermShizukuShellService.aidl` | `app/src/main/java/com/suvo/aiko/device/control/ILibTermShizukuShellService.aidl` |
+| Repo 2 | `libs/libterm/libterm-backend-shizuku/src/main/java/com/niki914/libterm/backend/shizuku/ShizukuBackendMarker.kt` | `app/src/main/java/com/suvo/aiko/device/control/ShizukuBackendMarker.kt` |
+| Repo 2 | `libs/libterm/libterm-backend-shizuku/src/main/java/com/niki914/libterm/backend/shizuku/ShizukuPrivilegeAuthorizer.kt` | `app/src/main/java/com/suvo/aiko/device/control/ShizukuPrivilegeAuthorizer.kt` |
+| Repo 2 | `libs/libterm/libterm-backend-shizuku/src/main/java/com/niki914/libterm/backend/shizuku/ShizukuTerminalBackend.kt` | `app/src/main/java/com/suvo/aiko/device/control/ShizukuTerminalBackend.kt` |
+| Repo 2 | `libs/libterm/libterm-backend-shizuku/src/main/java/com/niki914/libterm/backend/shizuku/internal/LibTermShizukuShellUserService.kt` | `app/src/main/java/com/suvo/aiko/device/control/LibTermShizukuShellUserService.kt` |
+| Repo 2 | `libs/libterm/libterm-backend-shizuku/src/main/java/com/niki914/libterm/backend/shizuku/internal/RealShizukuShellClientFactory.kt` | `app/src/main/java/com/suvo/aiko/device/control/RealShizukuShellClientFactory.kt` |
+| Repo 2 | `libs/libterm/libterm-backend-shizuku/src/main/java/com/niki914/libterm/backend/shizuku/internal/ShizukuAccessChecker.kt` | `app/src/main/java/com/suvo/aiko/device/control/ShizukuAccessChecker.kt` |
+| Repo 2 | `libs/libterm/libterm-backend-shizuku/src/main/java/com/niki914/libterm/backend/shizuku/internal/ShizukuPermissionRequester.kt` | `app/src/main/java/com/suvo/aiko/device/control/ShizukuPermissionRequester.kt` |
+| Repo 2 | `libs/libterm/libterm-backend-shizuku/src/main/java/com/niki914/libterm/backend/shizuku/internal/ShizukuShellClient.kt` | `app/src/main/java/com/suvo/aiko/device/control/ShizukuShellClient.kt` |
+| Repo 2 | `libs/libterm/libterm-backend-shizuku/src/main/java/com/niki914/libterm/backend/shizuku/internal/ShizukuShellConstants.kt` | `app/src/main/java/com/suvo/aiko/device/control/ShizukuShellConstants.kt` |
+| Repo 2 | `libs/libterm/libterm-backend-shizuku/src/main/java/com/niki914/libterm/backend/shizuku/internal/ShizukuUserServiceClient.kt` | `app/src/main/java/com/suvo/aiko/device/control/ShizukuUserServiceClient.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/automation/AndroidAutomation.kt` | `app/src/main/java/com/suvo/aiko/device/control/AndroidAutomation.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/automation/AutomationAccessibilityService.kt` | `app/src/main/java/com/suvo/aiko/device/control/AutomationAccessibilityService.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/netcap/NetcapCaptureRequests.kt` | `app/src/main/java/com/suvo/aiko/device/control/NetcapCaptureRequests.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/netcap/NetcapRootCapture.kt` | `app/src/main/java/com/suvo/aiko/device/control/NetcapRootCapture.kt` |
 
-### F08 — In-App Linux Environment, Relocated Termux Bootstrap, PTY Terminal & CLI Agents
+## F08 — In-App Linux Bootstrap, Byte-for-Byte Path Relocation, PTY Terminal & CLI Agents
 - **Status:** `[ ] PENDING`
-- **Source Files:**
-  - `antigem`: `data/local/TermuxBootstrap.kt` (GitHub asset `digest: sha256:...` + `expanded_assets` fallback), `TermuxRelocation.kt` (byte-for-byte ELF/script path relocation using `/data/data/<pkg>/files/usr`, skipping `.apk/.jar/.zip`), `LocalEnvironmentManager.kt`, `data/local/chroot/*`, `termux-terminal-emulator`, `data/agent/{agy,claude,codex,opencode,dsh}/*`, `agy_ide_bridge/pkg/{term,relocate,claude,codex,opencode,dsh,hub}/*`
-  - `zafiro`: `libs/libterm/*` (`libterm-core`, `libterm-runtime`, `libterm-backend-shizuku`, `libterm-backend-libsu`, `libterm-backend-ssh`)
-- **New Aiko Files:**
-  - `com/suvo/aiko/linux/AikoLinuxBootstrap.kt`
-  - `com/suvo/aiko/linux/AikoPathRelocator.kt`
-  - `com/suvo/aiko/linux/AikoLinuxEnv.kt`
-  - `com/suvo/aiko/linux/AikoTerminalService.kt`
-  - `com/suvo/aiko/linux/AikoCliAgents.kt` (PTY-backed Claude / Codex / OpenCode / Shell)
-  - `:aiko-terminal-emulator` module (renamed from `termux-terminal-emulator`)
+- **New Aiko Screen:** AikoTerminalScreen inside Lab Hub (interactive PTY, extra keys, bootstrap setup, CLI agent sessions)
 - **Permissions:** `FOREGROUND_SERVICE_SPECIAL_USE`, `WAKE_LOCK`, `MANAGE_EXTERNAL_STORAGE`
-- **Services:** `AikoTerminalService` (`foregroundServiceType="specialUse"`)
-- **Dependencies:** `org.apache.commons:commons-compress:1.26.1`, `org.tukaani:xz:1.9`, `coreLibraryDesugaring`
-- **New Screen:** `AikoTerminalScreen` inside Lab Hub (interactive PTY terminal, extra keys bar, bootstrap setup/progress, CLI agent login/status).
+- **Services / Components:** `AikoTerminalService`, `AikoLinuxBridgeService`
+- **Dependencies:** `org.apache.commons:commons-compress:1.26.1`, `org.tukaani:xz:1.9`, `coreLibraryDesugaring`, `:aiko-terminal-emulator`
+- **Mapped Source Files (263 files, exact 1-to-1):**
 
----
+| Source | Exact Source File | New Aiko File |
+| :--- | :--- | :--- |
+| Repo 1 | `app/src/main/java/com/suvo/agent/terminal/ExecResult.java` | `app/src/main/java/com/suvo/aiko/linux/ExecResult.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/terminal/LocalShellBackend.java` | `app/src/main/java/com/suvo/aiko/linux/LocalShellBackend.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/terminal/RuntimeManager.java` | `app/src/main/java/com/suvo/aiko/linux/RuntimeManager.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/terminal/ShellBackend.java` | `app/src/main/java/com/suvo/aiko/linux/ShellBackend.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/terminal/TerminalFeed.java` | `app/src/main/java/com/suvo/aiko/linux/TerminalFeed.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/terminal/TermuxBackend.java` | `app/src/main/java/com/suvo/aiko/linux/TermuxBackend.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/terminal/TermuxResultReceiver.java` | `app/src/main/java/com/suvo/aiko/linux/TermuxResultReceiver.java` |
+| Repo 2 | `libs/libterm/libterm-backend-libsu/src/main/java/com/niki914/libterm/backend/libsu/LibsuBackendMarker.kt` | `app/src/main/java/com/suvo/aiko/linux/LibsuBackendMarker.kt` |
+| Repo 2 | `libs/libterm/libterm-backend-libsu/src/main/java/com/niki914/libterm/backend/libsu/LibsuRootAccessChecker.kt` | `app/src/main/java/com/suvo/aiko/linux/LibsuRootAccessChecker.kt` |
+| Repo 2 | `libs/libterm/libterm-backend-libsu/src/main/java/com/niki914/libterm/backend/libsu/LibsuShellAdapter.kt` | `app/src/main/java/com/suvo/aiko/linux/LibsuShellAdapter.kt` |
+| Repo 2 | `libs/libterm/libterm-backend-libsu/src/main/java/com/niki914/libterm/backend/libsu/LibsuTerminalBackend.kt` | `app/src/main/java/com/suvo/aiko/linux/LibsuTerminalBackend.kt` |
+| Repo 2 | `libs/libterm/libterm-backend-libsu/src/main/java/com/niki914/libterm/backend/libsu/RealLibsuShellAdapter.kt` | `app/src/main/java/com/suvo/aiko/linux/RealLibsuShellAdapter.kt` |
+| Repo 2 | `libs/libterm/libterm-backend-ssh/src/main/java/com/niki914/libterm/backend/ssh/JschFailureMapper.kt` | `app/src/main/java/com/suvo/aiko/linux/JschFailureMapper.kt` |
+| Repo 2 | `libs/libterm/libterm-backend-ssh/src/main/java/com/niki914/libterm/backend/ssh/JschSshShellAdapterFactory.kt` | `app/src/main/java/com/suvo/aiko/linux/JschSshShellAdapterFactory.kt` |
+| Repo 2 | `libs/libterm/libterm-backend-ssh/src/main/java/com/niki914/libterm/backend/ssh/SshShellAdapter.kt` | `app/src/main/java/com/suvo/aiko/linux/SshShellAdapter.kt` |
+| Repo 2 | `libs/libterm/libterm-backend-ssh/src/main/java/com/niki914/libterm/backend/ssh/SshShellAdapterFactory.kt` | `app/src/main/java/com/suvo/aiko/linux/SshShellAdapterFactory.kt` |
+| Repo 2 | `libs/libterm/libterm-backend-ssh/src/main/java/com/niki914/libterm/backend/ssh/SshTerminalBackend.kt` | `app/src/main/java/com/suvo/aiko/linux/SshTerminalBackend.kt` |
+| Repo 2 | `libs/libterm/libterm-core/src/androidMain/kotlin/com/niki914/libterm/internal/SimpleLock.android.kt` | `app/src/main/java/com/suvo/aiko/linux/SimpleLock.android.kt` |
+| Repo 2 | `libs/libterm/libterm-core/src/commonMain/kotlin/com/niki914/libterm/AuthorizationMode.kt` | `app/src/main/java/com/suvo/aiko/linux/AuthorizationMode.kt` |
+| Repo 2 | `libs/libterm/libterm-core/src/commonMain/kotlin/com/niki914/libterm/AuthorizationResult.kt` | `app/src/main/java/com/suvo/aiko/linux/AuthorizationResult.kt` |
+| Repo 2 | `libs/libterm/libterm-core/src/commonMain/kotlin/com/niki914/libterm/BackendAvailability.kt` | `app/src/main/java/com/suvo/aiko/linux/BackendAvailability.kt` |
+| Repo 2 | `libs/libterm/libterm-core/src/commonMain/kotlin/com/niki914/libterm/BackendStartResult.kt` | `app/src/main/java/com/suvo/aiko/linux/BackendStartResult.kt` |
+| Repo 2 | `libs/libterm/libterm-core/src/commonMain/kotlin/com/niki914/libterm/Clock.kt` | `app/src/main/java/com/suvo/aiko/linux/Clock.kt` |
+| Repo 2 | `libs/libterm/libterm-core/src/commonMain/kotlin/com/niki914/libterm/IdGenerator.kt` | `app/src/main/java/com/suvo/aiko/linux/IdGenerator.kt` |
+| Repo 2 | `libs/libterm/libterm-core/src/commonMain/kotlin/com/niki914/libterm/OpenResult.kt` | `app/src/main/java/com/suvo/aiko/linux/OpenResult.kt` |
+| Repo 2 | `libs/libterm/libterm-core/src/commonMain/kotlin/com/niki914/libterm/OutputChunk.kt` | `app/src/main/java/com/suvo/aiko/linux/OutputChunk.kt` |
+| Repo 2 | `libs/libterm/libterm-core/src/commonMain/kotlin/com/niki914/libterm/OutputStream.kt` | `app/src/main/java/com/suvo/aiko/linux/OutputStream.kt` |
+| Repo 2 | `libs/libterm/libterm-core/src/commonMain/kotlin/com/niki914/libterm/PrivilegeAuthorizer.kt` | `app/src/main/java/com/suvo/aiko/linux/PrivilegeAuthorizer.kt` |
+| Repo 2 | `libs/libterm/libterm-core/src/commonMain/kotlin/com/niki914/libterm/SendResult.kt` | `app/src/main/java/com/suvo/aiko/linux/SendResult.kt` |
+| Repo 2 | `libs/libterm/libterm-core/src/commonMain/kotlin/com/niki914/libterm/SessionState.kt` | `app/src/main/java/com/suvo/aiko/linux/SessionState.kt` |
+| Repo 2 | `libs/libterm/libterm-core/src/commonMain/kotlin/com/niki914/libterm/SshAuth.kt` | `app/src/main/java/com/suvo/aiko/linux/SshAuth.kt` |
+| Repo 2 | `libs/libterm/libterm-core/src/commonMain/kotlin/com/niki914/libterm/SshHostKeyPolicy.kt` | `app/src/main/java/com/suvo/aiko/linux/SshHostKeyPolicy.kt` |
+| Repo 2 | `libs/libterm/libterm-core/src/commonMain/kotlin/com/niki914/libterm/SshOpenOptions.kt` | `app/src/main/java/com/suvo/aiko/linux/SshOpenOptions.kt` |
+| Repo 2 | `libs/libterm/libterm-core/src/commonMain/kotlin/com/niki914/libterm/TerminalBackend.kt` | `app/src/main/java/com/suvo/aiko/linux/TerminalBackend.kt` |
+| Repo 2 | `libs/libterm/libterm-core/src/commonMain/kotlin/com/niki914/libterm/TerminalBufferConfig.kt` | `app/src/main/java/com/suvo/aiko/linux/TerminalBufferConfig.kt` |
+| Repo 2 | `libs/libterm/libterm-core/src/commonMain/kotlin/com/niki914/libterm/TerminalBytes.kt` | `app/src/main/java/com/suvo/aiko/linux/TerminalBytes.kt` |
+| Repo 2 | `libs/libterm/libterm-core/src/commonMain/kotlin/com/niki914/libterm/TerminalFailure.kt` | `app/src/main/java/com/suvo/aiko/linux/TerminalFailure.kt` |
+| Repo 2 | `libs/libterm/libterm-core/src/commonMain/kotlin/com/niki914/libterm/TerminalIdentity.kt` | `app/src/main/java/com/suvo/aiko/linux/TerminalIdentity.kt` |
+| Repo 2 | `libs/libterm/libterm-core/src/commonMain/kotlin/com/niki914/libterm/TerminalManager.kt` | `app/src/main/java/com/suvo/aiko/linux/TerminalManager.kt` |
+| Repo 2 | `libs/libterm/libterm-core/src/commonMain/kotlin/com/niki914/libterm/TerminalOpenOptions.kt` | `app/src/main/java/com/suvo/aiko/linux/TerminalOpenOptions.kt` |
+| Repo 2 | `libs/libterm/libterm-core/src/commonMain/kotlin/com/niki914/libterm/TerminalSession.kt` | `app/src/main/java/com/suvo/aiko/linux/TerminalSession.kt` |
+| Repo 2 | `libs/libterm/libterm-core/src/commonMain/kotlin/com/niki914/libterm/core/LibTermCoreMarker.kt` | `app/src/main/java/com/suvo/aiko/linux/LibTermCoreMarker.kt` |
+| Repo 2 | `libs/libterm/libterm-core/src/commonMain/kotlin/com/niki914/libterm/internal/SimpleLock.kt` | `app/src/main/java/com/suvo/aiko/linux/SimpleLock.kt` |
+| Repo 2 | `libs/libterm/libterm-core/src/jvmMain/kotlin/com/niki914/libterm/internal/SimpleLock.jvm.kt` | `app/src/main/java/com/suvo/aiko/linux/SimpleLock.jvm.kt` |
+| Repo 2 | `libs/libterm/libterm-runtime/src/main/java/com/niki914/libterm/runtime/AnsiStrippingTerminalOutputDecoder.kt` | `app/src/main/java/com/suvo/aiko/linux/AnsiStrippingTerminalOutputDecoder.kt` |
+| Repo 2 | `libs/libterm/libterm-runtime/src/main/java/com/niki914/libterm/runtime/CommandResult.kt` | `app/src/main/java/com/suvo/aiko/linux/CommandResult.kt` |
+| Repo 2 | `libs/libterm/libterm-runtime/src/main/java/com/niki914/libterm/runtime/CommandTerminationReason.kt` | `app/src/main/java/com/suvo/aiko/linux/CommandTerminationReason.kt` |
+| Repo 2 | `libs/libterm/libterm-runtime/src/main/java/com/niki914/libterm/runtime/LibTerm.kt` | `app/src/main/java/com/suvo/aiko/linux/LibTerm.kt` |
+| Repo 2 | `libs/libterm/libterm-runtime/src/main/java/com/niki914/libterm/runtime/LibTermRuntime.kt` | `app/src/main/java/com/suvo/aiko/linux/LibTermRuntime.kt` |
+| Repo 2 | `libs/libterm/libterm-runtime/src/main/java/com/niki914/libterm/runtime/LibTermRuntimeConfig.kt` | `app/src/main/java/com/suvo/aiko/linux/LibTermRuntimeConfig.kt` |
+| Repo 2 | `libs/libterm/libterm-runtime/src/main/java/com/niki914/libterm/runtime/LibTermSession.kt` | `app/src/main/java/com/suvo/aiko/linux/LibTermSession.kt` |
+| Repo 2 | `libs/libterm/libterm-runtime/src/main/java/com/niki914/libterm/runtime/SessionTerminalOutputDecoder.kt` | `app/src/main/java/com/suvo/aiko/linux/SessionTerminalOutputDecoder.kt` |
+| Repo 2 | `libs/libterm/libterm-runtime/src/main/java/com/niki914/libterm/runtime/SshOpenSpec.kt` | `app/src/main/java/com/suvo/aiko/linux/SshOpenSpec.kt` |
+| Repo 2 | `libs/libterm/libterm-runtime/src/main/java/com/niki914/libterm/runtime/Term.kt` | `app/src/main/java/com/suvo/aiko/linux/Term.kt` |
+| Repo 2 | `libs/libterm/libterm-runtime/src/main/java/com/niki914/libterm/runtime/TermResult.kt` | `app/src/main/java/com/suvo/aiko/linux/TermResult.kt` |
+| Repo 2 | `libs/libterm/libterm-runtime/src/main/java/com/niki914/libterm/runtime/TerminalOpenSpec.kt` | `app/src/main/java/com/suvo/aiko/linux/TerminalOpenSpec.kt` |
+| Repo 2 | `libs/libterm/libterm-runtime/src/main/java/com/niki914/libterm/runtime/TerminalOutputDecoder.kt` | `app/src/main/java/com/suvo/aiko/linux/TerminalOutputDecoder.kt` |
+| Repo 2 | `libs/libterm/libterm-runtime/src/main/java/com/niki914/libterm/runtime/TerminalTextChunk.kt` | `app/src/main/java/com/suvo/aiko/linux/TerminalTextChunk.kt` |
+| Repo 2 | `libs/libterm/libterm-runtime/src/main/java/com/niki914/libterm/runtime/internal/DefaultTerm.kt` | `app/src/main/java/com/suvo/aiko/linux/DefaultTerm.kt` |
+| Repo 2 | `libs/libterm/libterm-runtime/src/main/java/com/niki914/libterm/runtime/internal/LambdaSessionOutputDecoder.kt` | `app/src/main/java/com/suvo/aiko/linux/LambdaSessionOutputDecoder.kt` |
+| Repo 2 | `libs/libterm/libterm-runtime/src/main/java/com/niki914/libterm/runtime/internal/LibTermRuntimeMarker.kt` | `app/src/main/java/com/suvo/aiko/linux/LibTermRuntimeMarker.kt` |
+| Repo 2 | `libs/libterm/libterm-runtime/src/main/java/com/niki914/libterm/runtime/internal/LibTermSessionOutputPipeline.kt` | `app/src/main/java/com/suvo/aiko/linux/LibTermSessionOutputPipeline.kt` |
+| Repo 2 | `libs/libterm/libterm-runtime/src/main/java/com/niki914/libterm/runtime/internal/RuntimeBackendFactory.kt` | `app/src/main/java/com/suvo/aiko/linux/RuntimeBackendFactory.kt` |
+| Repo 2 | `libs/libterm/libterm-runtime/src/main/java/com/niki914/libterm/runtime/internal/RuntimeClock.kt` | `app/src/main/java/com/suvo/aiko/linux/RuntimeClock.kt` |
+| Repo 2 | `libs/libterm/libterm-runtime/src/main/java/com/niki914/libterm/runtime/internal/RuntimeIdGenerator.kt` | `app/src/main/java/com/suvo/aiko/linux/RuntimeIdGenerator.kt` |
+| Repo 2 | `libs/libterm/libterm-runtime/src/main/java/com/niki914/libterm/runtime/internal/RuntimePrivilegeAuthorizer.kt` | `app/src/main/java/com/suvo/aiko/linux/RuntimePrivilegeAuthorizer.kt` |
+| Repo 2 | `libs/libterm/libterm-runtime/src/main/java/com/niki914/libterm/runtime/internal/TerminalCommandExecutor.kt` | `app/src/main/java/com/suvo/aiko/linux/TerminalCommandExecutor.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/app/TermuxOpenActivity.kt` | `app/src/main/java/com/suvo/aiko/linux/TermuxOpenActivity.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/app/TermuxOpenReceiver.kt` | `app/src/main/java/com/suvo/aiko/linux/TermuxOpenReceiver.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/app/TermuxService.kt` | `app/src/main/java/com/suvo/aiko/linux/TermuxService.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/app/TermuxSystemReceiver.kt` | `app/src/main/java/com/suvo/aiko/linux/TermuxSystemReceiver.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/agy/AgyAccessTarget.kt` | `app/src/main/java/com/suvo/aiko/linux/AikoHubAccessTarget.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/agy/AgyChatBackend.kt` | `app/src/main/java/com/suvo/aiko/linux/AikoHubChatBackend.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/agy/AgyCloud.kt` | `app/src/main/java/com/suvo/aiko/linux/AikoHubCloud.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/agy/AgyCommands.kt` | `app/src/main/java/com/suvo/aiko/linux/AikoHubCommands.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/agy/AgyMcpManager.kt` | `app/src/main/java/com/suvo/aiko/linux/AikoHubMcpManager.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/agy/AgyPluginsManager.kt` | `app/src/main/java/com/suvo/aiko/linux/AikoHubPluginsManager.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/agy/AgyQueue.kt` | `app/src/main/java/com/suvo/aiko/linux/AikoHubQueue.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/agy/AgySecuritySettingsManager.kt` | `app/src/main/java/com/suvo/aiko/linux/AikoHubSecuritySettingsManager.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/agy/AgyStreamRecovery.kt` | `app/src/main/java/com/suvo/aiko/linux/AikoHubStreamRecovery.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/agy/AgyTurboMcp.kt` | `app/src/main/java/com/suvo/aiko/linux/AikoHubTurboMcp.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/agy/AgyWebAccess.kt` | `app/src/main/java/com/suvo/aiko/linux/AikoHubWebAccess.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/agy/CloudPreviewServer.kt` | `app/src/main/java/com/suvo/aiko/linux/CloudPreviewServer.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/claude/BridgeUnreachable.kt` | `app/src/main/java/com/suvo/aiko/linux/BridgeUnreachable.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/claude/ClaudeAccountManager.kt` | `app/src/main/java/com/suvo/aiko/linux/ClaudeAccountManager.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/claude/ClaudeBridgeClient.kt` | `app/src/main/java/com/suvo/aiko/linux/ClaudeBridgeClient.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/claude/ClaudeChatBackend.kt` | `app/src/main/java/com/suvo/aiko/linux/ClaudeChatBackend.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/claude/ClaudeConfigManager.kt` | `app/src/main/java/com/suvo/aiko/linux/ClaudeConfigManager.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/claude/ClaudePreferences.kt` | `app/src/main/java/com/suvo/aiko/linux/ClaudePreferences.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/claude/ClaudeProtocol.kt` | `app/src/main/java/com/suvo/aiko/linux/ClaudeProtocol.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/claude/ClaudeQuotaGroups.kt` | `app/src/main/java/com/suvo/aiko/linux/ClaudeQuotaGroups.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/claude/ClaudeStatus.kt` | `app/src/main/java/com/suvo/aiko/linux/ClaudeStatus.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/claude/ClaudeVoiceTranscriber.kt` | `app/src/main/java/com/suvo/aiko/linux/ClaudeVoiceTranscriber.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/codex/AndroidCodexBindings.kt` | `app/src/main/java/com/suvo/aiko/linux/AndroidCodexBindings.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/codex/CodexBridgeClient.kt` | `app/src/main/java/com/suvo/aiko/linux/CodexBridgeClient.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/codex/CodexChatBackend.kt` | `app/src/main/java/com/suvo/aiko/linux/CodexChatBackend.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/codex/CodexMcpSettings.kt` | `app/src/main/java/com/suvo/aiko/linux/CodexMcpSettings.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/codex/CodexPreferences.kt` | `app/src/main/java/com/suvo/aiko/linux/CodexPreferences.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/codex/CodexSubagents.kt` | `app/src/main/java/com/suvo/aiko/linux/CodexSubagents.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/dsh/DshBridgeClient.kt` | `app/src/main/java/com/suvo/aiko/linux/DshBridgeClient.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/dsh/DshChatBackend.kt` | `app/src/main/java/com/suvo/aiko/linux/DshChatBackend.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/dsh/DshCommands.kt` | `app/src/main/java/com/suvo/aiko/linux/DshCommands.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/dsh/DshPreferences.kt` | `app/src/main/java/com/suvo/aiko/linux/DshPreferences.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/dsh/DshSettings.kt` | `app/src/main/java/com/suvo/aiko/linux/DshSettings.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/opencode/JsonHelpers.kt` | `app/src/main/java/com/suvo/aiko/linux/JsonHelpers.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/opencode/OpenCodeAuth.kt` | `app/src/main/java/com/suvo/aiko/linux/OpenCodeAuth.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/opencode/OpenCodeBridgeClient.kt` | `app/src/main/java/com/suvo/aiko/linux/OpenCodeBridgeClient.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/opencode/OpenCodeChatBackend.kt` | `app/src/main/java/com/suvo/aiko/linux/OpenCodeChatBackend.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/opencode/OpenCodeExport.kt` | `app/src/main/java/com/suvo/aiko/linux/OpenCodeExport.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/opencode/OpenCodePreferences.kt` | `app/src/main/java/com/suvo/aiko/linux/OpenCodePreferences.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/agent/opencode/OpenCodeWebLink.kt` | `app/src/main/java/com/suvo/aiko/linux/OpenCodeWebLink.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/local/ChatBackups.kt` | `app/src/main/java/com/suvo/aiko/linux/ChatBackups.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/local/ForegroundRecovery.kt` | `app/src/main/java/com/suvo/aiko/linux/ForegroundRecovery.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/local/LaunchEnvironment.kt` | `app/src/main/java/com/suvo/aiko/linux/LaunchEnvironment.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/local/LocalEnvironmentManager.kt` | `app/src/main/java/com/suvo/aiko/linux/LocalEnvironmentManager.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/local/LocalInstallerState.kt` | `app/src/main/java/com/suvo/aiko/linux/LocalInstallerState.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/local/LocalServerManager.kt` | `app/src/main/java/com/suvo/aiko/linux/LocalServerManager.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/local/LocalServerProcesses.kt` | `app/src/main/java/com/suvo/aiko/linux/LocalServerProcesses.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/local/LocalTerminalBridge.kt` | `app/src/main/java/com/suvo/aiko/linux/LocalTerminalBridge.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/local/LocalTerminalManager.kt` | `app/src/main/java/com/suvo/aiko/linux/LocalTerminalManager.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/local/ProcessCompat.kt` | `app/src/main/java/com/suvo/aiko/linux/ProcessCompat.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/local/StoragePaths.kt` | `app/src/main/java/com/suvo/aiko/linux/StoragePaths.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/local/StorageSpace.kt` | `app/src/main/java/com/suvo/aiko/linux/StorageSpace.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/local/TerminalExtraKeys.kt` | `app/src/main/java/com/suvo/aiko/linux/TerminalExtraKeys.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/local/TerminalShell.kt` | `app/src/main/java/com/suvo/aiko/linux/TerminalShell.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/local/TerminalStartup.kt` | `app/src/main/java/com/suvo/aiko/linux/TerminalStartup.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/local/TermuxApiInstall.kt` | `app/src/main/java/com/suvo/aiko/linux/TermuxApiInstall.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/local/TermuxBootstrap.kt` | `app/src/main/java/com/suvo/aiko/linux/TermuxBootstrap.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/local/TermuxMirrors.kt` | `app/src/main/java/com/suvo/aiko/linux/TermuxMirrors.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/local/TermuxPackages.kt` | `app/src/main/java/com/suvo/aiko/linux/TermuxPackages.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/local/TermuxRelocation.kt` | `app/src/main/java/com/suvo/aiko/linux/TermuxRelocation.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/local/TermuxStorageSetupManager.kt` | `app/src/main/java/com/suvo/aiko/linux/TermuxStorageSetupManager.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/local/TermuxSystemUpdate.kt` | `app/src/main/java/com/suvo/aiko/linux/TermuxSystemUpdate.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/local/TmuxControlParser.kt` | `app/src/main/java/com/suvo/aiko/linux/TmuxControlParser.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/local/UbuntuSetup.kt` | `app/src/main/java/com/suvo/aiko/linux/UbuntuSetup.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/local/chroot/ChrootInstaller.kt` | `app/src/main/java/com/suvo/aiko/linux/ChrootInstaller.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/local/chroot/ChrootManager.kt` | `app/src/main/java/com/suvo/aiko/linux/ChrootManager.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/local/chroot/ChrootModels.kt` | `app/src/main/java/com/suvo/aiko/linux/ChrootModels.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/local/chroot/ChrootScripts.kt` | `app/src/main/java/com/suvo/aiko/linux/ChrootScripts.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/local/chroot/ChrootSetup.kt` | `app/src/main/java/com/suvo/aiko/linux/ChrootSetup.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/receiver/TermuxApiReceiver.kt` | `app/src/main/java/com/suvo/aiko/linux/TermuxApiReceiver.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/receiver/TermuxOpenActivity.kt` | `app/src/main/java/com/suvo/aiko/linux/TermuxOpenActivity.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/receiver/TermuxOpenReceiver.kt` | `app/src/main/java/com/suvo/aiko/linux/TermuxOpenReceiver.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/receiver/TermuxSystemReceiver.kt` | `app/src/main/java/com/suvo/aiko/linux/TermuxSystemReceiver.kt` |
+| Repo 3 | `app/src/main/java/com/termux/view/GestureAndScaleRecognizer.java` | `app/src/main/java/com/suvo/aiko/linux/GestureAndScaleRecognizer.java` |
+| Repo 3 | `app/src/main/java/com/termux/view/TerminalRenderer.java` | `app/src/main/java/com/suvo/aiko/linux/TerminalRenderer.java` |
+| Repo 3 | `app/src/main/java/com/termux/view/TerminalView.java` | `app/src/main/java/com/suvo/aiko/linux/TerminalView.java` |
+| Repo 3 | `app/src/main/java/com/termux/view/TerminalViewClient.java` | `app/src/main/java/com/suvo/aiko/linux/TerminalViewClient.java` |
+| Repo 3 | `app/src/main/java/com/termux/view/support/PopupWindowCompatGingerbread.java` | `app/src/main/java/com/suvo/aiko/linux/PopupWindowCompatGingerbread.java` |
+| Repo 3 | `app/src/main/java/com/termux/view/textselection/CursorController.java` | `app/src/main/java/com/suvo/aiko/linux/CursorController.java` |
+| Repo 3 | `app/src/main/java/com/termux/view/textselection/TextSelectionCursorController.java` | `app/src/main/java/com/suvo/aiko/linux/TextSelectionCursorController.java` |
+| Repo 3 | `app/src/main/java/com/termux/view/textselection/TextSelectionHandleView.java` | `app/src/main/java/com/suvo/aiko/linux/TextSelectionHandleView.java` |
+| Repo 3 | `agy_ide_bridge/pkg/claude/account.go` | `bridge/pkg/claude/account.go` |
+| Repo 3 | `agy_ide_bridge/pkg/claude/archive.go` | `bridge/pkg/claude/archive.go` |
+| Repo 3 | `agy_ide_bridge/pkg/claude/attachments.go` | `bridge/pkg/claude/attachments.go` |
+| Repo 3 | `agy_ide_bridge/pkg/claude/attention.go` | `bridge/pkg/claude/attention.go` |
+| Repo 3 | `agy_ide_bridge/pkg/claude/attention_test.go` | `bridge/pkg/claude/attention_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/claude/commands.go` | `bridge/pkg/claude/commands.go` |
+| Repo 3 | `agy_ide_bridge/pkg/claude/commands_test.go` | `bridge/pkg/claude/commands_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/claude/config.go` | `bridge/pkg/claude/config.go` |
+| Repo 3 | `agy_ide_bridge/pkg/claude/config_test.go` | `bridge/pkg/claude/config_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/claude/control.go` | `bridge/pkg/claude/control.go` |
+| Repo 3 | `agy_ide_bridge/pkg/claude/crew.go` | `bridge/pkg/claude/crew.go` |
+| Repo 3 | `agy_ide_bridge/pkg/claude/crew_test.go` | `bridge/pkg/claude/crew_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/claude/handlers.go` | `bridge/pkg/claude/handlers.go` |
+| Repo 3 | `agy_ide_bridge/pkg/claude/history_media.go` | `bridge/pkg/claude/history_media.go` |
+| Repo 3 | `agy_ide_bridge/pkg/claude/history_media_test.go` | `bridge/pkg/claude/history_media_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/claude/history_preview.go` | `bridge/pkg/claude/history_preview.go` |
+| Repo 3 | `agy_ide_bridge/pkg/claude/history_preview_test.go` | `bridge/pkg/claude/history_preview_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/claude/history_tail_test.go` | `bridge/pkg/claude/history_tail_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/claude/live.go` | `bridge/pkg/claude/live.go` |
+| Repo 3 | `agy_ide_bridge/pkg/claude/live_test.go` | `bridge/pkg/claude/live_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/claude/manager.go` | `bridge/pkg/claude/manager.go` |
+| Repo 3 | `agy_ide_bridge/pkg/claude/mcp_device_id.go` | `bridge/pkg/claude/mcp_device_id.go` |
+| Repo 3 | `agy_ide_bridge/pkg/claude/mcp_device_id_test.go` | `bridge/pkg/claude/mcp_device_id_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/claude/mcp_toggle_test.go` | `bridge/pkg/claude/mcp_toggle_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/claude/models_fetch.go` | `bridge/pkg/claude/models_fetch.go` |
+| Repo 3 | `agy_ide_bridge/pkg/claude/native_install.go` | `bridge/pkg/claude/native_install.go` |
+| Repo 3 | `agy_ide_bridge/pkg/claude/release.go` | `bridge/pkg/claude/release.go` |
+| Repo 3 | `agy_ide_bridge/pkg/claude/rewind.go` | `bridge/pkg/claude/rewind.go` |
+| Repo 3 | `agy_ide_bridge/pkg/claude/side_question.go` | `bridge/pkg/claude/side_question.go` |
+| Repo 3 | `agy_ide_bridge/pkg/claude/side_question_test.go` | `bridge/pkg/claude/side_question_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/claude/subagents.go` | `bridge/pkg/claude/subagents.go` |
+| Repo 3 | `agy_ide_bridge/pkg/claude/subagents_by_session.go` | `bridge/pkg/claude/subagents_by_session.go` |
+| Repo 3 | `agy_ide_bridge/pkg/claude/subagents_test.go` | `bridge/pkg/claude/subagents_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/claude/turns_test.go` | `bridge/pkg/claude/turns_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/claude/uninstall.go` | `bridge/pkg/claude/uninstall.go` |
+| Repo 3 | `agy_ide_bridge/pkg/claude/uninstall_test.go` | `bridge/pkg/claude/uninstall_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/claude/voice.go` | `bridge/pkg/claude/voice.go` |
+| Repo 3 | `agy_ide_bridge/pkg/cliutil/termux.go` | `bridge/pkg/cliutil/termux.go` |
+| Repo 3 | `agy_ide_bridge/pkg/cliutil/termux_test.go` | `bridge/pkg/cliutil/termux_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/codex/attention.go` | `bridge/pkg/codex/attention.go` |
+| Repo 3 | `agy_ide_bridge/pkg/codex/handlers.go` | `bridge/pkg/codex/handlers.go` |
+| Repo 3 | `agy_ide_bridge/pkg/codex/install.go` | `bridge/pkg/codex/install.go` |
+| Repo 3 | `agy_ide_bridge/pkg/codex/manager.go` | `bridge/pkg/codex/manager.go` |
+| Repo 3 | `agy_ide_bridge/pkg/codex/plugins_page.go` | `bridge/pkg/codex/plugins_page.go` |
+| Repo 3 | `agy_ide_bridge/pkg/codex/plugins_page_test.go` | `bridge/pkg/codex/plugins_page_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/codex/plugins_preview.go` | `bridge/pkg/codex/plugins_preview.go` |
+| Repo 3 | `agy_ide_bridge/pkg/codex/plugins_preview_test.go` | `bridge/pkg/codex/plugins_preview_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/codex/release.go` | `bridge/pkg/codex/release.go` |
+| Repo 3 | `agy_ide_bridge/pkg/codex/side_question_test.go` | `bridge/pkg/codex/side_question_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/codex/turnmeta.go` | `bridge/pkg/codex/turnmeta.go` |
+| Repo 3 | `agy_ide_bridge/pkg/codex/turnmeta_usage_test.go` | `bridge/pkg/codex/turnmeta_usage_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/codex/turns_preview.go` | `bridge/pkg/codex/turns_preview.go` |
+| Repo 3 | `agy_ide_bridge/pkg/codex/turns_preview_test.go` | `bridge/pkg/codex/turns_preview_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/codex/uninstall_test.go` | `bridge/pkg/codex/uninstall_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/codex/voice.go` | `bridge/pkg/codex/voice.go` |
+| Repo 3 | `agy_ide_bridge/pkg/codex/voice_test.go` | `bridge/pkg/codex/voice_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/dsh/approvals.go` | `bridge/pkg/dsh/approvals.go` |
+| Repo 3 | `agy_ide_bridge/pkg/dsh/attention.go` | `bridge/pkg/dsh/attention.go` |
+| Repo 3 | `agy_ide_bridge/pkg/dsh/config.go` | `bridge/pkg/dsh/config.go` |
+| Repo 3 | `agy_ide_bridge/pkg/dsh/dsh_test.go` | `bridge/pkg/dsh/dsh_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/dsh/freespace_other.go` | `bridge/pkg/dsh/freespace_other.go` |
+| Repo 3 | `agy_ide_bridge/pkg/dsh/freespace_unix.go` | `bridge/pkg/dsh/freespace_unix.go` |
+| Repo 3 | `agy_ide_bridge/pkg/dsh/handlers.go` | `bridge/pkg/dsh/handlers.go` |
+| Repo 3 | `agy_ide_bridge/pkg/dsh/install.go` | `bridge/pkg/dsh/install.go` |
+| Repo 3 | `agy_ide_bridge/pkg/dsh/manager.go` | `bridge/pkg/dsh/manager.go` |
+| Repo 3 | `agy_ide_bridge/pkg/dsh/plugins.go` | `bridge/pkg/dsh/plugins.go` |
+| Repo 3 | `agy_ide_bridge/pkg/dsh/profile.go` | `bridge/pkg/dsh/profile.go` |
+| Repo 3 | `agy_ide_bridge/pkg/dsh/release.go` | `bridge/pkg/dsh/release.go` |
+| Repo 3 | `agy_ide_bridge/pkg/dsh/runtime.go` | `bridge/pkg/dsh/runtime.go` |
+| Repo 3 | `agy_ide_bridge/pkg/dsh/sessions.go` | `bridge/pkg/dsh/sessions.go` |
+| Repo 3 | `agy_ide_bridge/pkg/hub/agy_linux_build.go` | `bridge/pkg/hub/AikoHub_linux_build.go` |
+| Repo 3 | `agy_ide_bridge/pkg/hub/manager.go` | `bridge/pkg/hub/manager.go` |
+| Repo 3 | `agy_ide_bridge/pkg/hub/recovery_test.go` | `bridge/pkg/hub/recovery_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/hub/telemetry_proxy.go` | `bridge/pkg/hub/telemetry_proxy.go` |
+| Repo 3 | `agy_ide_bridge/pkg/hub/telemetry_proxy_test.go` | `bridge/pkg/hub/telemetry_proxy_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/hub/terminate_unix.go` | `bridge/pkg/hub/terminate_unix.go` |
+| Repo 3 | `agy_ide_bridge/pkg/hub/terminate_windows.go` | `bridge/pkg/hub/terminate_windows.go` |
+| Repo 3 | `agy_ide_bridge/pkg/hub/webproxy.go` | `bridge/pkg/hub/webproxy.go` |
+| Repo 3 | `agy_ide_bridge/pkg/hub/webproxy_test.go` | `bridge/pkg/hub/webproxy_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/opencode/attention.go` | `bridge/pkg/opencode/attention.go` |
+| Repo 3 | `agy_ide_bridge/pkg/opencode/auth.go` | `bridge/pkg/opencode/auth.go` |
+| Repo 3 | `agy_ide_bridge/pkg/opencode/capabilities.go` | `bridge/pkg/opencode/capabilities.go` |
+| Repo 3 | `agy_ide_bridge/pkg/opencode/capabilities_test.go` | `bridge/pkg/opencode/capabilities_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/opencode/commands.go` | `bridge/pkg/opencode/commands.go` |
+| Repo 3 | `agy_ide_bridge/pkg/opencode/commands_test.go` | `bridge/pkg/opencode/commands_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/opencode/crew.go` | `bridge/pkg/opencode/crew.go` |
+| Repo 3 | `agy_ide_bridge/pkg/opencode/install.go` | `bridge/pkg/opencode/install.go` |
+| Repo 3 | `agy_ide_bridge/pkg/opencode/manager.go` | `bridge/pkg/opencode/manager.go` |
+| Repo 3 | `agy_ide_bridge/pkg/opencode/messages_preview.go` | `bridge/pkg/opencode/messages_preview.go` |
+| Repo 3 | `agy_ide_bridge/pkg/opencode/messages_preview_test.go` | `bridge/pkg/opencode/messages_preview_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/opencode/uninstall_test.go` | `bridge/pkg/opencode/uninstall_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/opencode/web.go` | `bridge/pkg/opencode/web.go` |
+| Repo 3 | `agy_ide_bridge/pkg/opencode/web_test.go` | `bridge/pkg/opencode/web_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/phoneenv/env.go` | `bridge/pkg/phoneenv/env.go` |
+| Repo 3 | `agy_ide_bridge/pkg/phoneenv/env_test.go` | `bridge/pkg/phoneenv/env_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/phoneenv/other.go` | `bridge/pkg/phoneenv/other.go` |
+| Repo 3 | `agy_ide_bridge/pkg/phoneenv/phone_linux.go` | `bridge/pkg/phoneenv/phone_linux.go` |
+| Repo 3 | `agy_ide_bridge/pkg/relocate/deb.go` | `bridge/pkg/relocate/deb.go` |
+| Repo 3 | `agy_ide_bridge/pkg/relocate/relocate.go` | `bridge/pkg/relocate/relocate.go` |
+| Repo 3 | `agy_ide_bridge/pkg/relocate/relocate_test.go` | `bridge/pkg/relocate/relocate_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/relocate/rewrite.go` | `bridge/pkg/relocate/rewrite.go` |
+| Repo 3 | `agy_ide_bridge/pkg/term/pty_unix.go` | `bridge/pkg/term/pty_unix.go` |
+| Repo 3 | `agy_ide_bridge/pkg/term/pty_windows.go` | `bridge/pkg/term/pty_windows.go` |
+| Repo 3 | `agy_ide_bridge/pkg/term/term.go` | `bridge/pkg/term/term.go` |
+| Repo 3 | `agy_ide_bridge/pkg/term/term_test.go` | `bridge/pkg/term/term_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/termuxmirrors/apply_linux.go` | `bridge/pkg/termuxmirrors/apply_linux.go` |
+| Repo 3 | `agy_ide_bridge/pkg/termuxmirrors/apply_linux_test.go` | `bridge/pkg/termuxmirrors/apply_linux_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/termuxmirrors/apply_other.go` | `bridge/pkg/termuxmirrors/apply_other.go` |
+| Repo 3 | `agy_ide_bridge/pkg/termuxmirrors/benchmark.go` | `bridge/pkg/termuxmirrors/benchmark.go` |
+| Repo 3 | `agy_ide_bridge/pkg/termuxmirrors/catalog.go` | `bridge/pkg/termuxmirrors/catalog.go` |
+| Repo 3 | `agy_ide_bridge/pkg/termuxmirrors/catalog_test.go` | `bridge/pkg/termuxmirrors/catalog_test.go` |
 
-### F09 — Built-in Tool Suite (Files, Web, HTTP, Apps, SSH, Code Execution, Python Worker)
+## F09 — Built-in Tool Suite, Files, Shizuku FS, MCP, Plugins, Python Worker & CodeMode
 - **Status:** `[ ] PENDING`
-- **Source Files:**
-  - `your-friend`: `tools/{AppTools,FileTools,FileTransferTool,WebTools,HttpsRequestTool,CodeTools,RunCodeTool,WaitTool,DiscoveryTools,MemorySkillTools}.java`, `files/*` (8 files incl. `FileOpsService`, `ShizukuFs`, `WorkspaceProvider`, `CaptureProvider`), `mcp/*` (2 files), `plugins/*` (9 files)
-  - `zafiro`: `agent-runtime/.../chat/agentic/{python/PythonWorkerService,codemode,shell,device,image}/*`, `libs/codemode/*`, `libs/dex-compiler/*`, `agent-runtime/.../mcp/*`
-- **New Aiko Files:**
-  - `com/suvo/aiko/tools/*` (all renamed to `Aiko*Tool.kt`)
-  - `com/suvo/aiko/files/AikoFileOpsService.kt`, `AikoShizukuFs.kt`, `AikoFileProvider.kt`, `AikoDocumentsProvider.kt`
-  - `com/suvo/aiko/mcp/AikoMcpManager.kt`
-  - `com/suvo/aiko/python/AikoPythonWorkerService.kt` (`android:process=":python"`)
+- **New Aiko Screen:** AikoLabHub (Files + Code Runner) + AikoAutomateHub (Tools, MCP, Plugins)
 - **Permissions:** `FOREGROUND_SERVICE_DATA_SYNC`, `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`, `MANAGE_EXTERNAL_STORAGE`, `REQUEST_INSTALL_PACKAGES`, `REQUEST_DELETE_PACKAGES`, `CAMERA`
-- **Services / Providers:** `AikoFileOpsService`, `AikoPythonWorkerService`, `AikoFileProvider`, `AikoDocumentsProvider`
+- **Services / Components:** `AikoFileOpsService`, `AikoPythonWorkerService (:python)`, `AikoDexCompilerService (:compiler)`, `AikoFileProvider`, `AikoDocumentsProvider`, `AikoCaptureProvider`
 - **Dependencies:** `com.github.mwiede:jsch:2.28.8`, `org.bouncycastle:bcprov-jdk18on:1.85`, `org.jsoup:jsoup:1.18.3`
-- **New Screen:** `AikoLabScreen` (Files + Code Runner) & `AikoAutomateScreen` (Tools toggle, MCP servers, Plugins).
+- **Mapped Source Files (146 files, exact 1-to-1):**
 
----
+| Source | Exact Source File | New Aiko File |
+| :--- | :--- | :--- |
+| Repo 1 | `app/src/main/java/com/suvo/agent/code/CodeSandbox.java` | `app/src/main/java/com/suvo/aiko/tools/CodeSandbox.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/skills/Skill.java` | `app/src/main/java/com/suvo/aiko/tools/Skill.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/skills/SkillParser.java` | `app/src/main/java/com/suvo/aiko/tools/SkillParser.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/tools/ApprovalPolicy.java` | `app/src/main/java/com/suvo/aiko/tools/ApprovalPolicy.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/tools/Approver.java` | `app/src/main/java/com/suvo/aiko/tools/Approver.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/tools/Capability.java` | `app/src/main/java/com/suvo/aiko/tools/Capability.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/tools/CapabilityState.java` | `app/src/main/java/com/suvo/aiko/tools/CapabilityState.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/tools/ResourceGuard.java` | `app/src/main/java/com/suvo/aiko/tools/ResourceGuard.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/tools/RiskLevel.java` | `app/src/main/java/com/suvo/aiko/tools/RiskLevel.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/tools/SchemaValidator.java` | `app/src/main/java/com/suvo/aiko/tools/SchemaValidator.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/tools/ShellRisk.java` | `app/src/main/java/com/suvo/aiko/tools/ShellRisk.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/tools/Tool.java` | `app/src/main/java/com/suvo/aiko/tools/Tool.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/tools/ToolEvent.java` | `app/src/main/java/com/suvo/aiko/tools/ToolEvent.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/tools/ToolExecutor.java` | `app/src/main/java/com/suvo/aiko/tools/ToolExecutor.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/tools/ToolInvocation.java` | `app/src/main/java/com/suvo/aiko/tools/ToolInvocation.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/tools/ToolRegistry.java` | `app/src/main/java/com/suvo/aiko/tools/ToolRegistry.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/tools/ToolResult.java` | `app/src/main/java/com/suvo/aiko/tools/ToolResult.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/tools/ToolSpec.java` | `app/src/main/java/com/suvo/aiko/tools/ToolSpec.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/files/FileAccess.java` | `app/src/main/java/com/suvo/aiko/tools/FileAccess.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/files/FileOpsService.java` | `app/src/main/java/com/suvo/aiko/tools/FileOpsService.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/files/FolderAccess.java` | `app/src/main/java/com/suvo/aiko/tools/FolderAccess.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/files/SafStore.java` | `app/src/main/java/com/suvo/aiko/tools/SafStore.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/files/Workspace.java` | `app/src/main/java/com/suvo/aiko/tools/Workspace.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/mcp/Mcp.java` | `app/src/main/java/com/suvo/aiko/tools/Mcp.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/mcp/McpClient.java` | `app/src/main/java/com/suvo/aiko/tools/McpClient.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/plugins/CustomToolAdapter.java` | `app/src/main/java/com/suvo/aiko/tools/CustomToolAdapter.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/plugins/CustomToolDef.java` | `app/src/main/java/com/suvo/aiko/tools/CustomToolDef.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/plugins/CustomToolRepo.java` | `app/src/main/java/com/suvo/aiko/tools/CustomToolRepo.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/plugins/InstagramPlugin.java` | `app/src/main/java/com/suvo/aiko/tools/InstagramPlugin.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/plugins/Plugins.java` | `app/src/main/java/com/suvo/aiko/tools/Plugins.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/plugins/SiteApis.java` | `app/src/main/java/com/suvo/aiko/tools/SiteApis.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/plugins/SiteHttp.java` | `app/src/main/java/com/suvo/aiko/tools/SiteHttp.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/plugins/WhatsAppPlugin.java` | `app/src/main/java/com/suvo/aiko/tools/WhatsAppPlugin.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/plugins/YouTubePlugin.java` | `app/src/main/java/com/suvo/aiko/tools/YouTubePlugin.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/skills/SkillRepo.java` | `app/src/main/java/com/suvo/aiko/tools/SkillRepo.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/tools/AppGuideTools.java` | `app/src/main/java/com/suvo/aiko/tools/AppGuideTools.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/tools/AppTools.java` | `app/src/main/java/com/suvo/aiko/tools/AppTools.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/tools/BaseTool.java` | `app/src/main/java/com/suvo/aiko/tools/BaseTool.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/tools/BuiltinTools.java` | `app/src/main/java/com/suvo/aiko/tools/BuiltinTools.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/tools/CodeTools.java` | `app/src/main/java/com/suvo/aiko/tools/CodeTools.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/tools/ConnectorTools.java` | `app/src/main/java/com/suvo/aiko/tools/ConnectorTools.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/tools/DiscoveryTools.java` | `app/src/main/java/com/suvo/aiko/tools/DiscoveryTools.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/tools/FileTools.java` | `app/src/main/java/com/suvo/aiko/tools/FileTools.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/tools/FileTransferTool.java` | `app/src/main/java/com/suvo/aiko/tools/FileTransferTool.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/tools/Http.java` | `app/src/main/java/com/suvo/aiko/tools/Http.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/tools/HttpsRequestTool.java` | `app/src/main/java/com/suvo/aiko/tools/HttpsRequestTool.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/tools/InstallResultReceiver.java` | `app/src/main/java/com/suvo/aiko/tools/InstallResultReceiver.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/tools/J.java` | `app/src/main/java/com/suvo/aiko/tools/J.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/tools/LockTools.java` | `app/src/main/java/com/suvo/aiko/tools/LockTools.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/tools/RunCodeTool.java` | `app/src/main/java/com/suvo/aiko/tools/RunCodeTool.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/tools/TeamTools.java` | `app/src/main/java/com/suvo/aiko/tools/TeamTools.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/tools/WaitTool.java` | `app/src/main/java/com/suvo/aiko/tools/WaitTool.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/tools/WebTools.java` | `app/src/main/java/com/suvo/aiko/tools/WebTools.java` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/buildin/impl/CodeModeBuiltin.kt` | `app/src/main/java/com/suvo/aiko/tools/CodeModeBuiltin.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/buildin/impl/ExecutePythonBuiltin.kt` | `app/src/main/java/com/suvo/aiko/tools/ExecutePythonBuiltin.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/codemode/CodeModeResultFormatter.kt` | `app/src/main/java/com/suvo/aiko/tools/CodeModeResultFormatter.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/codemode/CodeModeRuntime.kt` | `app/src/main/java/com/suvo/aiko/tools/CodeModeRuntime.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/codemode/CodeModeSessionContext.kt` | `app/src/main/java/com/suvo/aiko/tools/CodeModeSessionContext.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/codemode/CodeModeToolBridge.kt` | `app/src/main/java/com/suvo/aiko/tools/CodeModeToolBridge.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/codemode/CodeModeToolCatalogAdapter.kt` | `app/src/main/java/com/suvo/aiko/tools/CodeModeToolCatalogAdapter.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/python/CustomPyToolExecutor.kt` | `app/src/main/java/com/suvo/aiko/tools/CustomPyToolExecutor.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/python/CustomPyToolHarness.kt` | `app/src/main/java/com/suvo/aiko/tools/CustomPyToolHarness.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/python/IPythonWorkerService.kt` | `app/src/main/java/com/suvo/aiko/tools/IPythonWorkerService.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/python/PyRuntime.kt` | `app/src/main/java/com/suvo/aiko/tools/PyRuntime.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/agentic/python/PythonWorkerService.kt` | `app/src/main/java/com/suvo/aiko/tools/PythonWorkerService.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/mcp/service/McpServiceImpl.kt` | `app/src/main/java/com/suvo/aiko/tools/McpServiceImpl.kt` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/mcp/service/McpToolAdapter.kt` | `app/src/main/java/com/suvo/aiko/tools/McpToolAdapter.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/backup/BackupSkills.kt` | `app/src/main/java/com/suvo/aiko/tools/BackupSkills.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/repo/McpServiceSettingsCodec.kt` | `app/src/main/java/com/suvo/aiko/tools/McpServiceSettingsCodec.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/repo/McpSettingsCodec.kt` | `app/src/main/java/com/suvo/aiko/tools/McpSettingsCodec.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/repo/SkillsFileObserver.kt` | `app/src/main/java/com/suvo/aiko/tools/SkillsFileObserver.kt` |
+| Repo 2 | `business/api/src/commonMain/kotlin/com/niki914/zafiro/api/McpService.kt` | `app/src/main/java/com/suvo/aiko/tools/McpService.kt` |
+| Repo 2 | `business/files/src/main/kotlin/com/niki914/zafiro/business/files/DocumentPathResolver.kt` | `app/src/main/java/com/suvo/aiko/tools/DocumentPathResolver.kt` |
+| Repo 2 | `business/files/src/main/kotlin/com/niki914/zafiro/business/files/FileProbe.kt` | `app/src/main/java/com/suvo/aiko/tools/FileProbe.kt` |
+| Repo 2 | `business/files/src/main/kotlin/com/niki914/zafiro/business/files/FilesService.kt` | `app/src/main/java/com/suvo/aiko/tools/FilesService.kt` |
+| Repo 2 | `business/application/src/main/kotlin/com/niki914/zafiro/business/application/ApplicationService.kt` | `app/src/main/java/com/suvo/aiko/tools/ApplicationService.kt` |
+| Repo 2 | `business/application/src/main/kotlin/com/niki914/zafiro/business/application/ApplicationServiceImpl.kt` | `app/src/main/java/com/suvo/aiko/tools/ApplicationServiceImpl.kt` |
+| Repo 2 | `business/permission/src/main/kotlin/com/niki914/zafiro/business/permission/ChannelHandler.kt` | `app/src/main/java/com/suvo/aiko/tools/ChannelHandler.kt` |
+| Repo 2 | `business/permission/src/main/kotlin/com/niki914/zafiro/business/permission/Models.kt` | `app/src/main/java/com/suvo/aiko/tools/Models.kt` |
+| Repo 2 | `business/permission/src/main/kotlin/com/niki914/zafiro/business/permission/PermissionEngine.kt` | `app/src/main/java/com/suvo/aiko/tools/PermissionEngine.kt` |
+| Repo 2 | `business/permission/src/main/kotlin/com/niki914/zafiro/business/permission/PermissionManager.kt` | `app/src/main/java/com/suvo/aiko/tools/PermissionManager.kt` |
+| Repo 2 | `business/permission/src/main/kotlin/com/niki914/zafiro/business/permission/PermissionSpec.kt` | `app/src/main/java/com/suvo/aiko/tools/PermissionSpec.kt` |
+| Repo 2 | `business/permission/src/main/kotlin/com/niki914/zafiro/business/permission/RootShellHandler.kt` | `app/src/main/java/com/suvo/aiko/tools/RootShellHandler.kt` |
+| Repo 2 | `business/permission/src/main/kotlin/com/niki914/zafiro/business/permission/ShellGrants.kt` | `app/src/main/java/com/suvo/aiko/tools/ShellGrants.kt` |
+| Repo 2 | `business/permission/src/main/kotlin/com/niki914/zafiro/business/permission/ShellOutcome.kt` | `app/src/main/java/com/suvo/aiko/tools/ShellOutcome.kt` |
+| Repo 2 | `business/permission/src/main/kotlin/com/niki914/zafiro/business/permission/TargetStatus.kt` | `app/src/main/java/com/suvo/aiko/tools/TargetStatus.kt` |
+| Repo 2 | `business/permission/src/main/kotlin/com/niki914/zafiro/business/permission/UiHandlers.kt` | `app/src/main/java/com/suvo/aiko/tools/UiHandlers.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/mcp/AutoDetectMcpClient.kt` | `app/src/main/java/com/suvo/aiko/tools/AutoDetectMcpClient.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/mcp/DiscoveryStreamableHttpMcpClient.kt` | `app/src/main/java/com/suvo/aiko/tools/DiscoveryStreamableHttpMcpClient.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/mcp/LegacyStreamableHttpMcpClient.kt` | `app/src/main/java/com/suvo/aiko/tools/LegacyStreamableHttpMcpClient.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/mcp/McpClient.kt` | `app/src/main/java/com/suvo/aiko/tools/McpClient.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/mcp/McpDiscovery.kt` | `app/src/main/java/com/suvo/aiko/tools/McpDiscovery.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/mcp/McpDiscoverySnapshot.kt` | `app/src/main/java/com/suvo/aiko/tools/McpDiscoverySnapshot.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/mcp/McpExecutor.kt` | `app/src/main/java/com/suvo/aiko/tools/McpExecutor.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/mcp/McpServer.kt` | `app/src/main/java/com/suvo/aiko/tools/McpServer.kt` |
+| Repo 2 | `libs/okia/src/commonMain/kotlin/com/niki914/okia/mcp/McpWire.kt` | `app/src/main/java/com/suvo/aiko/tools/McpWire.kt` |
+| Repo 2 | `libs/dex-compiler/src/main/aidl/com/niki914/dexcompiler/ipc/IDexCompilerService.aidl` | `app/src/main/java/com/suvo/aiko/tools/IDexCompilerService.aidl` |
+| Repo 2 | `libs/dex-compiler/src/main/kotlin/com/niki914/dexcompiler/AndroidDexCompiler.kt` | `app/src/main/java/com/suvo/aiko/tools/AndroidDexCompiler.kt` |
+| Repo 2 | `libs/dex-compiler/src/main/kotlin/com/niki914/dexcompiler/ClassHeaderScanner.kt` | `app/src/main/java/com/suvo/aiko/tools/ClassHeaderScanner.kt` |
+| Repo 2 | `libs/dex-compiler/src/main/kotlin/com/niki914/dexcompiler/DexCompiler.kt` | `app/src/main/java/com/suvo/aiko/tools/DexCompiler.kt` |
+| Repo 2 | `libs/dex-compiler/src/main/kotlin/com/niki914/dexcompiler/EcjDiagnosticParser.kt` | `app/src/main/java/com/suvo/aiko/tools/EcjDiagnosticParser.kt` |
+| Repo 2 | `libs/dex-compiler/src/main/kotlin/com/niki914/dexcompiler/InProcessDexCompiler.kt` | `app/src/main/java/com/suvo/aiko/tools/InProcessDexCompiler.kt` |
+| Repo 2 | `libs/dex-compiler/src/main/kotlin/com/niki914/dexcompiler/ToolchainAssetExtractor.kt` | `app/src/main/java/com/suvo/aiko/tools/ToolchainAssetExtractor.kt` |
+| Repo 2 | `libs/dex-compiler/src/main/kotlin/com/niki914/dexcompiler/ToolchainRuntime.kt` | `app/src/main/java/com/suvo/aiko/tools/ToolchainRuntime.kt` |
+| Repo 2 | `libs/dex-compiler/src/main/kotlin/com/niki914/dexcompiler/ipc/CompileIpcCodec.kt` | `app/src/main/java/com/suvo/aiko/tools/CompileIpcCodec.kt` |
+| Repo 2 | `libs/dex-compiler/src/main/kotlin/com/niki914/dexcompiler/ipc/DexCompilerService.kt` | `app/src/main/java/com/suvo/aiko/tools/DexCompilerService.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/files/AttachedFiles.kt` | `app/src/main/java/com/suvo/aiko/tools/AttachedFiles.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/files/CacheJanitor.kt` | `app/src/main/java/com/suvo/aiko/tools/CacheJanitor.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/files/ExplorerPrefs.kt` | `app/src/main/java/com/suvo/aiko/tools/ExplorerPrefs.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/files/ExplorerSource.kt` | `app/src/main/java/com/suvo/aiko/tools/ExplorerSource.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/files/FileExplorerApi.kt` | `app/src/main/java/com/suvo/aiko/tools/FileExplorerApi.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/files/FileKinds.kt` | `app/src/main/java/com/suvo/aiko/tools/FileKinds.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/files/FileOpener.kt` | `app/src/main/java/com/suvo/aiko/tools/FileOpener.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/files/FileProbe.kt` | `app/src/main/java/com/suvo/aiko/tools/FileProbe.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/files/IdeFileLauncher.kt` | `app/src/main/java/com/suvo/aiko/tools/IdeFileLauncher.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/files/ImageShrinker.kt` | `app/src/main/java/com/suvo/aiko/tools/ImageShrinker.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/files/IncomingShare.kt` | `app/src/main/java/com/suvo/aiko/tools/IncomingShare.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/files/IncomingUriGuard.kt` | `app/src/main/java/com/suvo/aiko/tools/IncomingUriGuard.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/files/storage/RecycleBin.kt` | `app/src/main/java/com/suvo/aiko/tools/RecycleBin.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/files/storage/StorageBridge.kt` | `app/src/main/java/com/suvo/aiko/tools/StorageBridge.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/files/storage/StorageLocations.kt` | `app/src/main/java/com/suvo/aiko/tools/StorageLocations.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/files/storage/StoragePackages.kt` | `app/src/main/java/com/suvo/aiko/tools/StoragePackages.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/files/storage/StorageScan.kt` | `app/src/main/java/com/suvo/aiko/tools/StorageScan.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/notes/NotesMcp.kt` | `app/src/main/java/com/suvo/aiko/tools/NotesMcp.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/remote/McpDeviceId.kt` | `app/src/main/java/com/suvo/aiko/tools/McpDeviceId.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/remote/services/AgyMcpService.kt` | `app/src/main/java/com/suvo/aiko/tools/AikoHubMcpService.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/remote/services/AgyPluginService.kt` | `app/src/main/java/com/suvo/aiko/tools/AikoHubPluginService.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/skills/AgentSkillsClient.kt` | `app/src/main/java/com/suvo/aiko/tools/AgentSkillsClient.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/i18n/LanguageMcp.kt` | `app/src/main/java/com/suvo/aiko/tools/LanguageMcp.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/theme/ThemeMcp.kt` | `app/src/main/java/com/suvo/aiko/tools/ThemeMcp.kt` |
+| Repo 3 | `agy_ide_bridge/pkg/config/mcp.go` | `bridge/pkg/config/mcp.go` |
+| Repo 3 | `agy_ide_bridge/pkg/config/mcp_test.go` | `bridge/pkg/config/mcp_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/plugins/agentskills.go` | `bridge/pkg/plugins/agentskills.go` |
+| Repo 3 | `agy_ide_bridge/pkg/plugins/agentskills_test.go` | `bridge/pkg/plugins/agentskills_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/plugins/approvals.go` | `bridge/pkg/plugins/approvals.go` |
+| Repo 3 | `agy_ide_bridge/pkg/plugins/community.go` | `bridge/pkg/plugins/community.go` |
+| Repo 3 | `agy_ide_bridge/pkg/plugins/details.go` | `bridge/pkg/plugins/details.go` |
+| Repo 3 | `agy_ide_bridge/pkg/plugins/details_test.go` | `bridge/pkg/plugins/details_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/plugins/drafts.go` | `bridge/pkg/plugins/drafts.go` |
+| Repo 3 | `agy_ide_bridge/pkg/plugins/http.go` | `bridge/pkg/plugins/http.go` |
+| Repo 3 | `agy_ide_bridge/pkg/plugins/manager.go` | `bridge/pkg/plugins/manager.go` |
+| Repo 3 | `agy_ide_bridge/pkg/plugins/package.go` | `bridge/pkg/plugins/package.go` |
+| Repo 3 | `agy_ide_bridge/pkg/plugins/plugins_test.go` | `bridge/pkg/plugins/plugins_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/plugins/progress.go` | `bridge/pkg/plugins/progress.go` |
+| Repo 3 | `agy_ide_bridge/pkg/plugins/repo.go` | `bridge/pkg/plugins/repo.go` |
+| Repo 3 | `agy_ide_bridge/pkg/plugins/skills.go` | `bridge/pkg/plugins/skills.go` |
 
-### F10 — Code Editor (Sora), Markdown + LaTeX Renderer & Workspace IDE
+## F10 — Code Editor (Sora), Git/GitHub/GitLab & Markdown/LaTeX Renderer
 - **Status:** `[ ] PENDING`
-- **Source Files:**
-  - `antigem`: `data/files/*`, `data/ide/*`, `data/git/*`, `data/github/*`, `data/gitlab/*`, Sora Editor integration
-  - `zafiro`: Markdown + KaTeX LaTeX rendering setup
-- **New Aiko Files:**
-  - `com/suvo/aiko/ide/AikoEditorController.kt`
-  - `com/suvo/aiko/ide/AikoGitManager.kt`
-  - `com/suvo/aiko/ui/components/AikoMarkdownView.kt`
-- **Permissions:** Storage permissions (shared with F09)
-- **Services:** None
+- **New Aiko Screen:** AikoCodeEditorScreen inside Lab Hub
+- **Permissions:** `MANAGE_EXTERNAL_STORAGE`
+- **Services / Components:** None
 - **Dependencies:** `io.github.rosemoe:editor:0.23.7`, `language-textmate:0.23.7`, `language-java:0.23.7`, `io.noties.markwon:ext-latex:4.6.2`, `ru.noties:jlatexmath-android:0.2.0`, `io.coil-kt:coil-compose:2.7.0`, `coil-svg:2.7.0`
-- **New Screen:** `AikoCodeEditorScreen` inside Lab Hub.
+- **Mapped Source Files (6 files, exact 1-to-1):**
 
----
+| Source | Exact Source File | New Aiko File |
+| :--- | :--- | :--- |
+| Repo 3 | `app/src/main/java/ai/antigem/data/github/GitHubManager.kt` | `app/src/main/java/com/suvo/aiko/ide/GitHubManager.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/gitlab/GitLabManager.kt` | `app/src/main/java/com/suvo/aiko/ide/GitLabManager.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/ide/RunConfigManager.kt` | `app/src/main/java/com/suvo/aiko/ide/RunConfigManager.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/render/ChemNotation.kt` | `app/src/main/java/com/suvo/aiko/ide/ChemNotation.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/render/RenderBundle.kt` | `app/src/main/java/com/suvo/aiko/ide/RenderBundle.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/render/RenderComponent.kt` | `app/src/main/java/com/suvo/aiko/ide/RenderComponent.kt` |
 
-### F11 — Voice Pipeline (Offline Wake Word, Whisper STT, TTS, Voice Call, Audio DSP)
+## F11 — Voice Pipeline (Vosk Wake Word, Sherpa-ONNX Whisper STT, TTS, Voice Call, C++17 Audio DSP)
 - **Status:** `[ ] PENDING`
-- **Source Files:**
-  - `your-friend`: `voice/*` (17 files), `voice/stt/*` (4 files), `core/audio/*` (7 files), `cpp/{CMakeLists.txt,dsp_core.cpp,dsp_core.h,native_audio.cpp,native_dsp.cpp}`, `nativebridge/*`
-  - `antigem`: `data/jarvis/*` (20 files), `data/voice/*` (9 files), `data/audio/speech/*` (6 files), `data/media/MediaPlaybackService.kt`
-- **New Aiko Files:**
-  - `com/suvo/aiko/voice/AikoHandsFreeService.kt`
-  - `com/suvo/aiko/voice/AikoCallService.kt`
-  - `com/suvo/aiko/voice/AikoSttEngine.kt` (Vosk wake word + Sherpa-ONNX Whisper)
-  - `com/suvo/aiko/voice/AikoTtsEngine.kt`
-  - `com/suvo/aiko/voice/AikoMediaService.kt`
-  - `app/src/main/cpp/*` (CMake C++17 audio DSP)
+- **New Aiko Screen:** AikoVoiceCallScreen + Voice Settings inside Settings Hub
 - **Permissions:** `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS`, `FOREGROUND_SERVICE_MICROPHONE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `USE_FULL_SCREEN_INTENT`, `VIBRATE`
-- **Services:** `AikoHandsFreeService`, `AikoCallService`, `AikoMediaService`
-- **Dependencies:** `net.java.dev.jna:jna:5.13.0@aar`, `com.alphacephei:vosk-android:0.3.47@aar`, `sherpa-onnx.aar` (fetched in CI)
-- **New Screen:** `AikoVoiceCallScreen` + Voice settings inside `AikoSettingsScreen`.
+- **Services / Components:** `AikoHandsFreeService`, `AikoCallService`, `AikoMediaPlaybackService`
+- **Dependencies:** `net.java.dev.jna:jna:5.13.0@aar`, `com.alphacephei:vosk-android:0.3.47@aar`, `sherpa-onnx.aar (CI fetched)`, `CMake C++17 NDK 27`
+- **Mapped Source Files (77 files, exact 1-to-1):**
 
----
+| Source | Exact Source File | New Aiko File |
+| :--- | :--- | :--- |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/audio/BeatTracker.java` | `app/src/main/java/com/suvo/aiko/voice/BeatTracker.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/audio/LipSync.java` | `app/src/main/java/com/suvo/aiko/voice/LipSync.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/audio/Pcm.java` | `app/src/main/java/com/suvo/aiko/voice/Pcm.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/audio/SmartVad.java` | `app/src/main/java/com/suvo/aiko/voice/SmartVad.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/audio/SpeakableText.java` | `app/src/main/java/com/suvo/aiko/voice/SpeakableText.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/audio/Visemes.java` | `app/src/main/java/com/suvo/aiko/voice/Visemes.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/audio/Wav.java` | `app/src/main/java/com/suvo/aiko/voice/Wav.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/nativebridge/NativeAudio.java` | `app/src/main/java/com/suvo/aiko/voice/NativeAudio.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/voice/AudioPlayback.java` | `app/src/main/java/com/suvo/aiko/voice/AudioPlayback.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/voice/AutoListen.java` | `app/src/main/java/com/suvo/aiko/voice/AutoListen.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/voice/BeepMuter.java` | `app/src/main/java/com/suvo/aiko/voice/BeepMuter.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/voice/CallService.java` | `app/src/main/java/com/suvo/aiko/voice/CallService.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/voice/FishAudioEngine.java` | `app/src/main/java/com/suvo/aiko/voice/FishAudioEngine.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/voice/HandsFreeService.java` | `app/src/main/java/com/suvo/aiko/voice/HandsFreeService.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/voice/HfSpaceEngine.java` | `app/src/main/java/com/suvo/aiko/voice/HfSpaceEngine.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/voice/OmniVoiceServerEngine.java` | `app/src/main/java/com/suvo/aiko/voice/OmniVoiceServerEngine.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/voice/PushToTalk.java` | `app/src/main/java/com/suvo/aiko/voice/PushToTalk.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/voice/SpeechController.java` | `app/src/main/java/com/suvo/aiko/voice/SpeechController.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/voice/SpeechInput.java` | `app/src/main/java/com/suvo/aiko/voice/SpeechInput.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/voice/SystemTtsEngine.java` | `app/src/main/java/com/suvo/aiko/voice/SystemTtsEngine.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/voice/TtsEngine.java` | `app/src/main/java/com/suvo/aiko/voice/TtsEngine.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/voice/VoiceGate.java` | `app/src/main/java/com/suvo/aiko/voice/VoiceGate.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/voice/VoiceProfile.java` | `app/src/main/java/com/suvo/aiko/voice/VoiceProfile.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/voice/WakeDetector.java` | `app/src/main/java/com/suvo/aiko/voice/WakeDetector.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/voice/WakeModel.java` | `app/src/main/java/com/suvo/aiko/voice/WakeModel.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/voice/stt/CallAudio.java` | `app/src/main/java/com/suvo/aiko/voice/CallAudio.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/voice/stt/ContinuousListener.java` | `app/src/main/java/com/suvo/aiko/voice/ContinuousListener.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/voice/stt/SttModels.java` | `app/src/main/java/com/suvo/aiko/voice/SttModels.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/voice/stt/WhisperStt.java` | `app/src/main/java/com/suvo/aiko/voice/WhisperStt.java` |
+| Repo 1 | `app/src/main/cpp/dsp_core.cpp` | `app/src/main/cpp/dsp_core.cpp` |
+| Repo 1 | `app/src/main/cpp/dsp_core.h` | `app/src/main/cpp/dsp_core.h` |
+| Repo 1 | `app/src/main/cpp/native_audio.cpp` | `app/src/main/cpp/native_audio.cpp` |
+| Repo 1 | `app/src/main/cpp/native_dsp.cpp` | `app/src/main/cpp/native_dsp.cpp` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/audio/ChatReadAloud.kt` | `app/src/main/java/com/suvo/aiko/voice/ChatReadAloud.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/audio/SpeechTranscriber.kt` | `app/src/main/java/com/suvo/aiko/voice/SpeechTranscriber.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/audio/speech/OnlineReader.kt` | `app/src/main/java/com/suvo/aiko/voice/OnlineReader.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/audio/speech/SpeechApi.kt` | `app/src/main/java/com/suvo/aiko/voice/SpeechApi.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/audio/speech/SpeechChunks.kt` | `app/src/main/java/com/suvo/aiko/voice/SpeechChunks.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/audio/speech/SpeechPlayback.kt` | `app/src/main/java/com/suvo/aiko/voice/SpeechPlayback.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/audio/speech/SpeechSessionCache.kt` | `app/src/main/java/com/suvo/aiko/voice/SpeechSessionCache.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/audio/speech/VoiceProfiles.kt` | `app/src/main/java/com/suvo/aiko/voice/VoiceProfiles.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/jarvis/AgyTaskTurn.kt` | `app/src/main/java/com/suvo/aiko/voice/AikoHubTaskTurn.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/jarvis/AndroidSpeechTranscriber.kt` | `app/src/main/java/com/suvo/aiko/voice/AndroidSpeechTranscriber.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/jarvis/JarvisAppGuide.kt` | `app/src/main/java/com/suvo/aiko/voice/WakeVoiceAppGuide.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/jarvis/JarvisAvatar.kt` | `app/src/main/java/com/suvo/aiko/voice/WakeVoiceAvatar.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/jarvis/JarvisController.kt` | `app/src/main/java/com/suvo/aiko/voice/WakeVoiceController.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/jarvis/JarvisDriver.kt` | `app/src/main/java/com/suvo/aiko/voice/WakeVoiceDriver.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/jarvis/JarvisEvents.kt` | `app/src/main/java/com/suvo/aiko/voice/WakeVoiceEvents.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/jarvis/JarvisLauncher.kt` | `app/src/main/java/com/suvo/aiko/voice/WakeVoiceLauncher.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/jarvis/JarvisManagers.kt` | `app/src/main/java/com/suvo/aiko/voice/WakeVoiceManagers.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/jarvis/JarvisMcp.kt` | `app/src/main/java/com/suvo/aiko/voice/WakeVoiceMcp.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/jarvis/JarvisPhrases.kt` | `app/src/main/java/com/suvo/aiko/voice/WakeVoicePhrases.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/jarvis/JarvisPreferences.kt` | `app/src/main/java/com/suvo/aiko/voice/WakeVoicePreferences.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/jarvis/JarvisService.kt` | `app/src/main/java/com/suvo/aiko/voice/WakeVoiceService.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/jarvis/JarvisSkill.kt` | `app/src/main/java/com/suvo/aiko/voice/WakeVoiceSkill.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/jarvis/JarvisTalkActivity.kt` | `app/src/main/java/com/suvo/aiko/voice/WakeVoiceTalkActivity.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/jarvis/JarvisTasks.kt` | `app/src/main/java/com/suvo/aiko/voice/WakeVoiceTasks.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/jarvis/JarvisText.kt` | `app/src/main/java/com/suvo/aiko/voice/WakeVoiceText.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/jarvis/JarvisTileService.kt` | `app/src/main/java/com/suvo/aiko/voice/WakeVoiceTileService.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/jarvis/JarvisVoice.kt` | `app/src/main/java/com/suvo/aiko/voice/WakeVoiceVoice.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/jarvis/JarvisYesNo.kt` | `app/src/main/java/com/suvo/aiko/voice/WakeVoiceYesNo.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/media/MediaPlaybackService.kt` | `app/src/main/java/com/suvo/aiko/voice/MediaPlaybackService.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/media/YouTubeMediaSessionManager.kt` | `app/src/main/java/com/suvo/aiko/voice/YouTubeMediaSessionManager.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/remote/services/AgyAudioService.kt` | `app/src/main/java/com/suvo/aiko/voice/AikoHubAudioService.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/teams/JarvisTeams.kt` | `app/src/main/java/com/suvo/aiko/voice/WakeVoiceTeams.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/voice/AgyVoiceCall.kt` | `app/src/main/java/com/suvo/aiko/voice/AikoHubVoiceCall.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/voice/AgyVoiceCallService.kt` | `app/src/main/java/com/suvo/aiko/voice/AikoHubVoiceCallService.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/voice/AgyVoiceChats.kt` | `app/src/main/java/com/suvo/aiko/voice/AikoHubVoiceChats.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/voice/AgyVoiceDiagnostics.kt` | `app/src/main/java/com/suvo/aiko/voice/AikoHubVoiceDiagnostics.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/voice/AgyVoicePreferences.kt` | `app/src/main/java/com/suvo/aiko/voice/AikoHubVoicePreferences.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/voice/AgyVoicePreview.kt` | `app/src/main/java/com/suvo/aiko/voice/AikoHubVoicePreview.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/voice/VoiceCallLaunchActivity.kt` | `app/src/main/java/com/suvo/aiko/voice/VoiceCallLaunchActivity.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/voice/VoiceCallLauncher.kt` | `app/src/main/java/com/suvo/aiko/voice/VoiceCallLauncher.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/voice/VoiceCallTileService.kt` | `app/src/main/java/com/suvo/aiko/voice/VoiceCallTileService.kt` |
+| Repo 3 | `chat-engine/src/main/java/ai/antigem/data/media/InlineMediaCache.kt` | `app/src/main/java/com/suvo/aiko/voice/InlineMediaCache.kt` |
+| Repo 3 | `chat-engine/src/main/java/ai/antigem/data/media/InlineMediaStore.kt` | `app/src/main/java/com/suvo/aiko/voice/InlineMediaStore.kt` |
+| Repo 3 | `chat-engine/src/main/java/ai/antigem/domain/chat/VoiceTurn.kt` | `app/src/main/java/com/suvo/aiko/voice/VoiceTurn.kt` |
 
-### F12 — Floating Companion (3D VRM Character) & System Entry Points (Assist, Tiles, Widgets, Share/Text Selection)
+## F12 — Floating 3D VRM Companion & System Entry Points (Assist, Text Selection, Tiles, Glance Widgets)
 - **Status:** `[ ] PENDING`
-- **Source Files:**
-  - `your-friend`: `character/*` (8 files), `character/vrm/*` (9 files), `core/character/*` (8 files), `launch/*` (Tiles, `AssistantWidget`, `ReplyReceiver`), `ui/AssistActivity.java`
-  - `zafiro`: `app/trigger/TextActionActivity.kt`
-  - `antigem`: `data/homescreen/*` (12 files), Glance widgets, `ScriptControlsService`
-- **New Aiko Files:**
-  - `com/suvo/aiko/companion/AikoFloatingCompanionService.kt`
-  - `com/suvo/aiko/companion/vrm/*`
-  - `com/suvo/aiko/launch/AikoAssistActivity.kt`, `AikoTextActionActivity.kt`, `AikoTiles.kt`, `AikoWidgets.kt`, `AikoScriptControlsService.kt`
+- **New Aiko Screen:** AikoCompanionScreen + Assist Bottom Sheet + Home Widgets + Quick Settings Tiles
 - **Permissions:** `SYSTEM_ALERT_WINDOW`, `FOREGROUND_SERVICE_SPECIAL_USE`, `BIND_QUICK_SETTINGS_TILE`, `BIND_CONTROLS`, `INSTALL_SHORTCUT`
-- **Services / Receivers:** `AikoFloatingCompanionService`, Quick Settings Tiles, Glance Widget Receivers
+- **Services / Components:** `AikoFloatingCompanionService`, `AikoAssistActivity`, `AikoTextActionActivity`, `AikoTiles`, `AikoWidgets`, `AikoScriptControlsService`
 - **Dependencies:** `androidx.glance:glance-appwidget:1.2.0`, `glance-material3:1.2.0`
-- **New Screen:** `AikoCompanionSettingsScreen` + Assist bottom sheet + Home widgets.
+- **Mapped Source Files (57 files, exact 1-to-1):**
 
----
+| Source | Exact Source File | New Aiko File |
+| :--- | :--- | :--- |
+| Repo 1 | `app/src/main/java/com/suvo/agent/character/AndroidGfx.java` | `app/src/main/java/com/suvo/aiko/companion/AndroidGfx.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/character/CharacterRepo.java` | `app/src/main/java/com/suvo/aiko/companion/CharacterRepo.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/character/CharacterSpec.java` | `app/src/main/java/com/suvo/aiko/companion/CharacterSpec.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/character/CharacterView.java` | `app/src/main/java/com/suvo/aiko/companion/CharacterView.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/character/CompanionBrain.java` | `app/src/main/java/com/suvo/aiko/companion/CompanionBrain.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/character/FloatingCompanionService.java` | `app/src/main/java/com/suvo/aiko/companion/FloatingCompanionService.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/character/MusicWatch.java` | `app/src/main/java/com/suvo/aiko/companion/MusicWatch.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/character/ScreenSurfaces.java` | `app/src/main/java/com/suvo/aiko/companion/ScreenSurfaces.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/character/vrm/Gestures.java` | `app/src/main/java/com/suvo/aiko/companion/Gestures.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/character/vrm/LimbSwing.java` | `app/src/main/java/com/suvo/aiko/companion/LimbSwing.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/character/vrm/RecommendedVrm.java` | `app/src/main/java/com/suvo/aiko/companion/RecommendedVrm.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/character/vrm/SitStyles.java` | `app/src/main/java/com/suvo/aiko/companion/SitStyles.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/character/vrm/SpringSim.java` | `app/src/main/java/com/suvo/aiko/companion/SpringSim.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/character/vrm/VrmMath.java` | `app/src/main/java/com/suvo/aiko/companion/VrmMath.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/character/vrm/VrmModel.java` | `app/src/main/java/com/suvo/aiko/companion/VrmModel.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/character/vrm/VrmRenderer.java` | `app/src/main/java/com/suvo/aiko/companion/VrmRenderer.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/character/vrm/VrmView.java` | `app/src/main/java/com/suvo/aiko/companion/VrmView.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/character/Appearance.java` | `app/src/main/java/com/suvo/aiko/companion/Appearance.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/character/CharacterAnimator.java` | `app/src/main/java/com/suvo/aiko/companion/CharacterAnimator.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/character/CompanionPlan.java` | `app/src/main/java/com/suvo/aiko/companion/CompanionPlan.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/character/DanceCoach.java` | `app/src/main/java/com/suvo/aiko/companion/DanceCoach.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/character/DanceRecord.java` | `app/src/main/java/com/suvo/aiko/companion/DanceRecord.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/character/Gfx.java` | `app/src/main/java/com/suvo/aiko/companion/Gfx.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/character/PuppetRenderer.java` | `app/src/main/java/com/suvo/aiko/companion/PuppetRenderer.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/character/RigParams.java` | `app/src/main/java/com/suvo/aiko/companion/RigParams.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/launch/AssistantWidget.java` | `app/src/main/java/com/suvo/aiko/companion/AssistantWidget.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/launch/Entry.java` | `app/src/main/java/com/suvo/aiko/companion/Entry.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/launch/ReplyReceiver.java` | `app/src/main/java/com/suvo/aiko/companion/ReplyReceiver.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/launch/Tiles.java` | `app/src/main/java/com/suvo/aiko/companion/Tiles.java` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/app/trigger/TextActionActivity.kt` | `app/src/main/java/com/suvo/aiko/companion/TextActionActivity.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/app/trigger/TextActionPromptComposer.kt` | `app/src/main/java/com/suvo/aiko/companion/TextActionPromptComposer.kt` |
+| Repo 2 | `app/src/main/java/com/niki914/zafiro/repo/TextActionSettingsCodec.kt` | `app/src/main/java/com/suvo/aiko/companion/TextActionSettingsCodec.kt` |
+| Repo 2 | `remote-view/src/main/java/com/niki914/zafiro/remoteview/floatingball/FloatingBallCard.kt` | `app/src/main/java/com/suvo/aiko/companion/FloatingBallCard.kt` |
+| Repo 2 | `remote-view/src/main/java/com/niki914/zafiro/remoteview/floatingball/FloatingBallDetailCard.kt` | `app/src/main/java/com/suvo/aiko/companion/FloatingBallDetailCard.kt` |
+| Repo 2 | `remote-view/src/main/java/com/niki914/zafiro/remoteview/floatingball/FloatingBallMorphCard.kt` | `app/src/main/java/com/suvo/aiko/companion/FloatingBallMorphCard.kt` |
+| Repo 2 | `remote-view/src/main/java/com/niki914/zafiro/remoteview/floatingball/FloatingBallSpecs.kt` | `app/src/main/java/com/suvo/aiko/companion/FloatingBallSpecs.kt` |
+| Repo 2 | `remote-view/src/main/java/com/niki914/zafiro/remoteview/floatingball/FloatingBallViewModel.kt` | `app/src/main/java/com/suvo/aiko/companion/FloatingBallViewModel.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/homescreen/HomeAction.kt` | `app/src/main/java/com/suvo/aiko/companion/HomeAction.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/homescreen/HomeIcons.kt` | `app/src/main/java/com/suvo/aiko/companion/HomeIcons.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/homescreen/HomeLaunchActivity.kt` | `app/src/main/java/com/suvo/aiko/companion/HomeLaunchActivity.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/homescreen/HomeLaunchers.kt` | `app/src/main/java/com/suvo/aiko/companion/HomeLaunchers.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/homescreen/HomeLinks.kt` | `app/src/main/java/com/suvo/aiko/companion/HomeLinks.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/homescreen/HomePrefs.kt` | `app/src/main/java/com/suvo/aiko/companion/HomePrefs.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/homescreen/HomeRouter.kt` | `app/src/main/java/com/suvo/aiko/companion/HomeRouter.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/homescreen/HomeScripts.kt` | `app/src/main/java/com/suvo/aiko/companion/HomeScripts.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/homescreen/HomeShortcuts.kt` | `app/src/main/java/com/suvo/aiko/companion/HomeShortcuts.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/homescreen/HomeSnapshot.kt` | `app/src/main/java/com/suvo/aiko/companion/HomeSnapshot.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/homescreen/ScriptControlsService.kt` | `app/src/main/java/com/suvo/aiko/companion/ScriptControlsService.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/homescreen/ShortcutIcons.kt` | `app/src/main/java/com/suvo/aiko/companion/ShortcutIcons.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/ui/homescreen/ActionsWidget.kt` | `app/src/main/java/com/suvo/aiko/companion/ActionsWidget.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/ui/homescreen/ChatsWidget.kt` | `app/src/main/java/com/suvo/aiko/companion/ChatsWidget.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/ui/homescreen/HomeWidgets.kt` | `app/src/main/java/com/suvo/aiko/companion/HomeWidgets.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/ui/homescreen/ScriptShortcutActivity.kt` | `app/src/main/java/com/suvo/aiko/companion/ScriptShortcutActivity.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/ui/homescreen/ScriptsWidget.kt` | `app/src/main/java/com/suvo/aiko/companion/ScriptsWidget.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/ui/homescreen/ShortcutIconDialog.kt` | `app/src/main/java/com/suvo/aiko/companion/ShortcutIconDialog.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/ui/homescreen/WidgetConfigActivity.kt` | `app/src/main/java/com/suvo/aiko/companion/WidgetConfigActivity.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/ui/homescreen/WidgetUi.kt` | `app/src/main/java/com/suvo/aiko/companion/WidgetUi.kt` |
 
-### F13 — Automation Suite (Scheduler, Auto-Reply, App Install Alert, Connectors: Browser/IMAP/SMTP, Teams)
+## F13 — Automation Suite (Scheduler, Auto-Reply, App Install Alert, Browser/IMAP/SMTP Connectors, Multi-Agent Teams)
 - **Status:** `[ ] PENDING`
-- **Source Files:**
-  - `your-friend`: `autoreply/*` (5 files), `appalert/*` (3 files), `connectors/*` (9 files incl. `BrowserService`), `agent/ScheduleReceiver.java`, `tools/TeamTools.java`, `core/office/*`
-  - `antigem`: `data/teams/*` (timers, mail, tasks, routines)
-- **New Aiko Files:**
-  - `com/suvo/aiko/automate/AikoScheduleReceiver.kt`
-  - `com/suvo/aiko/automate/AikoAutoReplyListener.kt`, `AikoDraftReceiver.kt`
-  - `com/suvo/aiko/automate/AikoAppAlertJob.kt`
-  - `com/suvo/aiko/connectors/AikoBrowserService.kt`, `AikoMailConnector.kt`
-  - `com/suvo/aiko/teams/AikoTeamEngine.kt`
+- **New Aiko Screen:** AikoAutomateHub (Schedules, Auto-Reply, App Alerts, Connectors, Teams)
 - **Permissions:** `SCHEDULE_EXACT_ALARM`, `RECEIVE_BOOT_COMPLETED`, `BIND_NOTIFICATION_LISTENER_SERVICE`, `BIND_JOB_SERVICE`
-- **Services / Receivers:** `AikoAutoReplyListener`, `AikoAppAlertJob`, `AikoBrowserService`, `AikoScheduleReceiver`
+- **Services / Components:** `AikoScheduleReceiver`, `AikoAutoReplyListener`, `AikoDraftReceiver`, `AikoAppAlertJob`, `AikoBrowserService`, `AikoRoutineAlarmReceiver`
 - **Dependencies:** `com.sun.mail:android-mail:1.6.7`, `android-activation:1.6.7`, `androidx.webkit:webkit:1.12.1`, `androidx.work:work-runtime-ktx:2.10.5`
-- **New Screen:** `AikoAutomateScreen` (sub-views for Schedules, Auto-Reply, App Alerts, Connectors, Teams).
+- **Mapped Source Files (63 files, exact 1-to-1):**
 
----
+| Source | Exact Source File | New Aiko File |
+| :--- | :--- | :--- |
+| Repo 1 | `app/src/main/java/com/suvo/agent/agent/ScheduleReceiver.java` | `app/src/main/java/com/suvo/aiko/automate/ScheduleReceiver.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/agent/Scheduler.java` | `app/src/main/java/com/suvo/aiko/automate/Scheduler.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/appalert/AppAlertJob.java` | `app/src/main/java/com/suvo/aiko/automate/AppAlertJob.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/appalert/AppAlerts.java` | `app/src/main/java/com/suvo/aiko/automate/AppAlerts.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/appalert/AppInfoReader.java` | `app/src/main/java/com/suvo/aiko/automate/AppInfoReader.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/autoreply/AutoReplyStore.java` | `app/src/main/java/com/suvo/aiko/automate/AutoReplyStore.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/autoreply/DraftReceiver.java` | `app/src/main/java/com/suvo/aiko/automate/DraftReceiver.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/autoreply/Drafts.java` | `app/src/main/java/com/suvo/aiko/automate/Drafts.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/autoreply/NotifParser.java` | `app/src/main/java/com/suvo/aiko/automate/NotifParser.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/autoreply/ReplyListener.java` | `app/src/main/java/com/suvo/aiko/automate/ReplyListener.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/connectors/AgentWebView.java` | `app/src/main/java/com/suvo/aiko/automate/AgentWebView.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/connectors/BrowserService.java` | `app/src/main/java/com/suvo/aiko/automate/BrowserService.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/connectors/Connector.java` | `app/src/main/java/com/suvo/aiko/automate/Connector.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/connectors/ConnectorPresets.java` | `app/src/main/java/com/suvo/aiko/automate/ConnectorPresets.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/connectors/ConnectorRepo.java` | `app/src/main/java/com/suvo/aiko/automate/ConnectorRepo.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/connectors/EmailClient.java` | `app/src/main/java/com/suvo/aiko/automate/EmailClient.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/connectors/OAuthFlow.java` | `app/src/main/java/com/suvo/aiko/automate/OAuthFlow.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/connectors/PageTools.java` | `app/src/main/java/com/suvo/aiko/automate/PageTools.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/connectors/WebSession.java` | `app/src/main/java/com/suvo/aiko/automate/WebSession.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/autoreply/ReplyPrompt.java` | `app/src/main/java/com/suvo/aiko/automate/ReplyPrompt.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/office/OfficeScene.java` | `app/src/main/java/com/suvo/aiko/automate/OfficeScene.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/tools/AutoReplyTool.java` | `app/src/main/java/com/suvo/aiko/automate/AutoReplyTool.java` |
+| Repo 2 | `agent-runtime/src/main/java/com/niki914/zafiro/chat/McpRefreshScheduler.kt` | `app/src/main/java/com/suvo/aiko/automate/McpRefreshScheduler.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/files/storage/ScanSchedule.kt` | `app/src/main/java/com/suvo/aiko/automate/ScanSchedule.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/miniapps/MiniAppScheduler.kt` | `app/src/main/java/com/suvo/aiko/automate/MiniAppScheduler.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/teams/TeamCore.kt` | `app/src/main/java/com/suvo/aiko/automate/TeamCore.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/teams/TeamModels.kt` | `app/src/main/java/com/suvo/aiko/automate/TeamModels.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/teams/TeamSecret.kt` | `app/src/main/java/com/suvo/aiko/automate/TeamSecret.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/teams/TeamTurns.kt` | `app/src/main/java/com/suvo/aiko/automate/TeamTurns.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/teams/attention/TeamNotifier.kt` | `app/src/main/java/com/suvo/aiko/automate/TeamNotifier.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/teams/chats/ChatEngine.kt` | `app/src/main/java/com/suvo/aiko/automate/ChatEngine.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/teams/chats/ChatRouter.kt` | `app/src/main/java/com/suvo/aiko/automate/ChatRouter.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/teams/chats/ChatTurns.kt` | `app/src/main/java/com/suvo/aiko/automate/ChatTurns.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/teams/chats/MemberWork.kt` | `app/src/main/java/com/suvo/aiko/automate/MemberWork.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/teams/engine/EngineRunner.kt` | `app/src/main/java/com/suvo/aiko/automate/EngineRunner.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/teams/engine/EngineSessions.kt` | `app/src/main/java/com/suvo/aiko/automate/EngineSessions.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/teams/growth/Growth.kt` | `app/src/main/java/com/suvo/aiko/automate/Growth.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/teams/growth/GrowthText.kt` | `app/src/main/java/com/suvo/aiko/automate/GrowthText.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/teams/growth/MemberNotes.kt` | `app/src/main/java/com/suvo/aiko/automate/MemberNotes.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/teams/health/MemberHealth.kt` | `app/src/main/java/com/suvo/aiko/automate/MemberHealth.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/teams/mail/Power.kt` | `app/src/main/java/com/suvo/aiko/automate/Power.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/teams/mail/Scheduler.kt` | `app/src/main/java/com/suvo/aiko/automate/Scheduler.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/teams/mcp/TeamAdminTools.kt` | `app/src/main/java/com/suvo/aiko/automate/TeamAdminTools.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/teams/mcp/TeamHistory.kt` | `app/src/main/java/com/suvo/aiko/automate/TeamHistory.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/teams/mcp/TeamHistoryTool.kt` | `app/src/main/java/com/suvo/aiko/automate/TeamHistoryTool.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/teams/mcp/TeamMcp.kt` | `app/src/main/java/com/suvo/aiko/automate/TeamMcp.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/teams/mcp/TeamTaskTool.kt` | `app/src/main/java/com/suvo/aiko/automate/TeamTaskTool.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/teams/mcp/TeamTools.kt` | `app/src/main/java/com/suvo/aiko/automate/TeamTools.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/teams/run/FinalText.kt` | `app/src/main/java/com/suvo/aiko/automate/FinalText.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/teams/run/Persona.kt` | `app/src/main/java/com/suvo/aiko/automate/Persona.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/teams/run/TurnNotes.kt` | `app/src/main/java/com/suvo/aiko/automate/TurnNotes.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/teams/run/TurnRunner.kt` | `app/src/main/java/com/suvo/aiko/automate/TurnRunner.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/teams/safety/Broker.kt` | `app/src/main/java/com/suvo/aiko/automate/Broker.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/teams/safety/Needs.kt` | `app/src/main/java/com/suvo/aiko/automate/Needs.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/teams/safety/Policy.kt` | `app/src/main/java/com/suvo/aiko/automate/Policy.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/teams/share/TeamShare.kt` | `app/src/main/java/com/suvo/aiko/automate/TeamShare.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/teams/tasks/TaskEngine.kt` | `app/src/main/java/com/suvo/aiko/automate/TaskEngine.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/teams/tasks/TaskTurns.kt` | `app/src/main/java/com/suvo/aiko/automate/TaskTurns.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/teams/timers/RoutineAlarm.kt` | `app/src/main/java/com/suvo/aiko/automate/RoutineAlarm.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/teams/timers/RoutineSchedule.kt` | `app/src/main/java/com/suvo/aiko/automate/RoutineSchedule.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/teams/timers/Routines.kt` | `app/src/main/java/com/suvo/aiko/automate/Routines.kt` |
+| Repo 3 | `agy_ide_bridge/pkg/devicelink/scheduler.go` | `bridge/pkg/devicelink/scheduler.go` |
+| Repo 3 | `agy_ide_bridge/pkg/devicelink/scheduler_test.go` | `bridge/pkg/devicelink/scheduler_test.go` |
 
-### F14 — Network & Security Suite (NetGuard VPN Firewall, Traffic Interceptor, APK Decompiler, Private Space, Device Admin)
+## F14 — Network & Security Suite (NetGuard VPN Firewall, Traffic Interceptor, JADX APK Inspector, Private Space, Device Admin)
 - **Status:** `[ ] PENDING`
-- **Source Files:**
-  - `your-friend`: `netgate/*` (4 files: `NetGateService`), `apkscan/*` (2 files), `core/apkscan/*`, `tools/ApkDecompileTool.java`
-  - `antigem`: `data/netcap/*` (15 files: `NetcapVpnService`, `NetcapConsentActivity`, `NetcapTileService`), `data/privatespace/*` (5 files, BiometricPrompt), `data/admin/AntiGemDeviceAdminReceiver.kt`
-- **New Aiko Files:**
-  - `com/suvo/aiko/net/AikoFirewallVpnService.kt`
-  - `com/suvo/aiko/net/AikoTrafficVpnService.kt`
-  - `com/suvo/aiko/apk/AikoApkInspector.kt` (JADX)
-  - `com/suvo/aiko/security/AikoPrivateSpace.kt`, `AikoDeviceAdminReceiver.kt`
+- **New Aiko Screen:** AikoSecurityScreen + AikoApkInspectorScreen
 - **Permissions:** `BIND_VPN_SERVICE`, `USE_BIOMETRIC`, `BIND_DEVICE_ADMIN`
-- **Services / Receivers:** `AikoFirewallVpnService`, `AikoTrafficVpnService`, `AikoDeviceAdminReceiver`
+- **Services / Components:** `AikoFirewallVpnService`, `AikoTrafficVpnService`, `AikoDeviceAdminReceiver`
 - **Dependencies:** `io.github.skylot:jadx-core:1.5.1`, `jadx-dex-input:1.5.1`, `androidx.biometric:biometric`
-- **New Screen:** `AikoSecurityScreen` inside Automate/Settings Hub + `AikoApkInspectorScreen` inside Lab Hub.
+- **Mapped Source Files (39 files, exact 1-to-1):**
 
----
+| Source | Exact Source File | New Aiko File |
+| :--- | :--- | :--- |
+| Repo 1 | `app/src/main/java/com/suvo/agent/apkscan/ApkScanner.java` | `app/src/main/java/com/suvo/aiko/security/ApkScanner.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/apkscan/Decompiler.java` | `app/src/main/java/com/suvo/aiko/security/Decompiler.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/core/apkscan/ScanLogic.java` | `app/src/main/java/com/suvo/aiko/security/ScanLogic.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/netgate/LocalSocks.java` | `app/src/main/java/com/suvo/aiko/security/LocalSocks.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/netgate/NetGateService.java` | `app/src/main/java/com/suvo/aiko/security/NetGateService.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/netgate/NetGateStore.java` | `app/src/main/java/com/suvo/aiko/security/NetGateStore.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/netgate/Packet.java` | `app/src/main/java/com/suvo/aiko/security/Packet.java` |
+| Repo 1 | `app/src/main/java/com/suvo/agent/tools/ApkDecompileTool.java` | `app/src/main/java/com/suvo/aiko/security/ApkDecompileTool.java` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/admin/AntiGemDeviceAdminReceiver.kt` | `app/src/main/java/com/suvo/aiko/security/AikoDeviceAdminReceiver.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/netcap/ApiClient.kt` | `app/src/main/java/com/suvo/aiko/security/ApiClient.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/netcap/NetApps.kt` | `app/src/main/java/com/suvo/aiko/security/NetApps.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/netcap/NetStore.kt` | `app/src/main/java/com/suvo/aiko/security/NetStore.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/netcap/NetcapApi.kt` | `app/src/main/java/com/suvo/aiko/security/NetcapApi.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/netcap/NetcapBinary.kt` | `app/src/main/java/com/suvo/aiko/security/NetcapBinary.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/netcap/NetcapCert.kt` | `app/src/main/java/com/suvo/aiko/security/NetcapCert.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/netcap/NetcapConsentActivity.kt` | `app/src/main/java/com/suvo/aiko/security/NetcapConsentActivity.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/netcap/NetcapDeviceFacts.kt` | `app/src/main/java/com/suvo/aiko/security/NetcapDeviceFacts.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/netcap/NetcapFeature.kt` | `app/src/main/java/com/suvo/aiko/security/NetcapFeature.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/netcap/NetcapManager.kt` | `app/src/main/java/com/suvo/aiko/security/NetcapManager.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/netcap/NetcapPausedNotice.kt` | `app/src/main/java/com/suvo/aiko/security/NetcapPausedNotice.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/netcap/NetcapTileService.kt` | `app/src/main/java/com/suvo/aiko/security/NetcapTileService.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/netcap/NetcapVpnService.kt` | `app/src/main/java/com/suvo/aiko/security/NetcapVpnService.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/privatespace/PrivateSpace.kt` | `app/src/main/java/com/suvo/aiko/security/PrivateSpace.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/privatespace/SpaceCrypto.kt` | `app/src/main/java/com/suvo/aiko/security/SpaceCrypto.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/privatespace/SpaceHardwareKeys.kt` | `app/src/main/java/com/suvo/aiko/security/SpaceHardwareKeys.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/privatespace/SpaceModel.kt` | `app/src/main/java/com/suvo/aiko/security/SpaceModel.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/privatespace/SpaceTools.kt` | `app/src/main/java/com/suvo/aiko/security/SpaceTools.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/security/AppIntentKey.kt` | `app/src/main/java/com/suvo/aiko/security/AppIntentKey.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/security/BoundSecrets.kt` | `app/src/main/java/com/suvo/aiko/security/BoundSecrets.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/security/LocalPorts.kt` | `app/src/main/java/com/suvo/aiko/security/LocalPorts.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/security/SecretClipboard.kt` | `app/src/main/java/com/suvo/aiko/security/SecretClipboard.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/security/UserConfirm.kt` | `app/src/main/java/com/suvo/aiko/security/UserConfirm.kt` |
+| Repo 3 | `agy_ide_bridge/pkg/security/guard_test.go` | `bridge/pkg/security/guard_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/security/mmap_other.go` | `bridge/pkg/security/mmap_other.go` |
+| Repo 3 | `agy_ide_bridge/pkg/security/mmap_unix.go` | `bridge/pkg/security/mmap_unix.go` |
+| Repo 3 | `agy_ide_bridge/pkg/security/patch_test.go` | `bridge/pkg/security/patch_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/security/security.go` | `bridge/pkg/security/security.go` |
+| Repo 3 | `agy_ide_bridge/pkg/security/service_linux.go` | `bridge/pkg/security/service_linux.go` |
+| Repo 3 | `agy_ide_bridge/pkg/security/service_linux_test.go` | `bridge/pkg/security/service_linux_test.go` |
 
-### F15 — Mini Apps Runtime & DeviceLink (Optional / Final Wave)
+## F15 — Mini Apps Runtime, DeviceLink & X11 Display Bridge
 - **Status:** `[ ] PENDING`
-- **Source Files:**
-  - `antigem`: `data/miniapps/*` (17 files), `data/devicelink/*` (12 files), `data/x11/*`
-- **New Aiko Files:**
-  - `com/suvo/aiko/miniapps/*` (`AikoMiniAppManager.kt`, `AikoMiniAppActivity.kt`, `AikoMiniAppInstaller.kt`)
-  - `com/suvo/aiko/devicelink/*` (`AikoDeviceLinkManager.kt`)
-- **Permissions:** `SCHEDULE_EXACT_ALARM`, `RECEIVE_BOOT_COMPLETED`, `CAMERA` (QR pairing via ZXing)
-- **Services / Activities:** `AikoMiniAppActivity`, `AikoMiniAppInstallActivity`, `AikoMiniAppAlarmReceiver`
+- **New Aiko Screen:** AikoMiniAppsScreen + AikoDeviceLinkScreen inside Lab Hub
+- **Permissions:** `SCHEDULE_EXACT_ALARM`, `RECEIVE_BOOT_COMPLETED`, `CAMERA (QR pairing)`
+- **Services / Components:** `AikoMiniAppActivity`, `AikoMiniAppInstallActivity`, `AikoMiniAppAlarmReceiver`
 - **Dependencies:** `com.google.zxing:core:3.5.3`
-- **New Screen:** `AikoMiniAppsScreen` inside Lab Hub.
+- **Mapped Source Files (67 files, exact 1-to-1):**
 
----
-
-## External-Service Names & Decisions Needed Before Step 2
-
-Per your Naming Rule, these names are tied to external URLs, system flags, or upstream services — please confirm before we change or keep them:
-
-1. **Git Branch & GitHub Actions Push:**
-   - Current workspace (`/working_dir/c_606718f53e4348ff`) is not a git repository yet and has no GitHub remote/credentials inside the VM.
-   - How do you want to handle commits/push/CI? (Option A: I init git + new branch `aiko-fresh` locally + write `.github/workflows/build.yml` and deliver ZIPs each feature for you to push, OR Option B: provide your repo URL/token if you want direct push — never paste secrets in chat if avoidable.)
-2. **Deep Links & Custom File Extensions:**
-   - `yourfriend://chat`, `yourfriend://assist`, `antigem://`, `antigem-miniapp://app/` -> rename to `aiko://chat`, `aiko://assist`, `aiko-miniapp://app/`?
-   - `.antigem` / `.agapp` (`application/vnd.antigem.agapp`) -> rename to `.aiko` / `.aikoapp` (`application/vnd.aiko.app`)?
-3. **Upstream Hardcoded Download URLs & Telemetry:**
-   - `zafiro` has `TELEMETRY_BASE_URL = "https://zafiro-telemetry.niki27687.workers.dev"` -> strip telemetry completely?
-   - `antigem` downloads `netcap` binary from `github.com/antigem/antigem/releases/...` and mini-app catalog from AntiGem's GitHub -> keep upstream URLs, point to your own repo, or skip remote catalog?
-   - `antigem` uses `targetSdk = 28` + `sharedUserId` so in-app Linux binaries can `exec()` on Android 10+ (W^X restriction), whereas `your-friend` uses `targetSdk = 35`. Should Aiko use `targetSdk = 28` (required for in-app Linux/CLI execution) or `targetSdk = 35`?
-   - `zafiro` includes Xposed module hooks (`com.heytap.speechassist` / `com.miui.voiceassist`) -> keep or skip?
-4. **License Notice:**
-   - Combining `your-friend` (Apache-2.0), `zafiro` (MIT), and `antigem` (GPL-3.0) requires keeping upstream license notices in `LICENSE` + `THIRD_PARTY_NOTICES.md`. Confirmed?
+| Source | Exact Source File | New Aiko File |
+| :--- | :--- | :--- |
+| Repo 3 | `app/src/main/java/ai/antigem/data/devicelink/AndroidIdentity.kt` | `app/src/main/java/com/suvo/aiko/miniapps/AndroidIdentity.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/devicelink/AndroidLink.kt` | `app/src/main/java/com/suvo/aiko/miniapps/AndroidLink.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/devicelink/AndroidNearby.kt` | `app/src/main/java/com/suvo/aiko/miniapps/AndroidNearby.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/devicelink/HostPermissions.kt` | `app/src/main/java/com/suvo/aiko/miniapps/HostPermissions.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/devicelink/HostPermissionsPage.kt` | `app/src/main/java/com/suvo/aiko/miniapps/HostPermissionsPage.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/devicelink/LinkOwner.kt` | `app/src/main/java/com/suvo/aiko/miniapps/LinkOwner.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/devicelink/LinkWire.kt` | `app/src/main/java/com/suvo/aiko/miniapps/LinkWire.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/devicelink/LinkedServices.kt` | `app/src/main/java/com/suvo/aiko/miniapps/LinkedServices.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/devicelink/Nearby.kt` | `app/src/main/java/com/suvo/aiko/miniapps/Nearby.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/devicelink/Pairing.kt` | `app/src/main/java/com/suvo/aiko/miniapps/Pairing.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/devicelink/PairingReview.kt` | `app/src/main/java/com/suvo/aiko/miniapps/PairingReview.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/devicelink/PeerChannels.kt` | `app/src/main/java/com/suvo/aiko/miniapps/PeerChannels.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/miniapps/MiniAppBackgroundWorker.kt` | `app/src/main/java/com/suvo/aiko/miniapps/MiniAppBackgroundWorker.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/miniapps/MiniAppCookies.kt` | `app/src/main/java/com/suvo/aiko/miniapps/MiniAppCookies.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/miniapps/MiniAppFs.kt` | `app/src/main/java/com/suvo/aiko/miniapps/MiniAppFs.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/miniapps/MiniAppIdb.kt` | `app/src/main/java/com/suvo/aiko/miniapps/MiniAppIdb.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/miniapps/MiniAppInstaller.kt` | `app/src/main/java/com/suvo/aiko/miniapps/MiniAppInstaller.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/miniapps/MiniAppIntents.kt` | `app/src/main/java/com/suvo/aiko/miniapps/MiniAppIntents.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/miniapps/MiniAppKv.kt` | `app/src/main/java/com/suvo/aiko/miniapps/MiniAppKv.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/miniapps/MiniAppMcpAccess.kt` | `app/src/main/java/com/suvo/aiko/miniapps/MiniAppMcpAccess.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/miniapps/MiniAppMedia.kt` | `app/src/main/java/com/suvo/aiko/miniapps/MiniAppMedia.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/miniapps/MiniAppNet.kt` | `app/src/main/java/com/suvo/aiko/miniapps/MiniAppNet.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/miniapps/MiniAppNotify.kt` | `app/src/main/java/com/suvo/aiko/miniapps/MiniAppNotify.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/miniapps/MiniAppPermissions.kt` | `app/src/main/java/com/suvo/aiko/miniapps/MiniAppPermissions.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/miniapps/MiniAppRuntime.kt` | `app/src/main/java/com/suvo/aiko/miniapps/MiniAppRuntime.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/miniapps/MiniAppSigning.kt` | `app/src/main/java/com/suvo/aiko/miniapps/MiniAppSigning.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/miniapps/MiniAppStore.kt` | `app/src/main/java/com/suvo/aiko/miniapps/MiniAppStore.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/miniapps/MiniApps.kt` | `app/src/main/java/com/suvo/aiko/miniapps/MiniApps.kt` |
+| Repo 3 | `app/src/main/java/ai/antigem/data/x11/X11DesktopManager.kt` | `app/src/main/java/com/suvo/aiko/miniapps/X11DesktopManager.kt` |
+| Repo 3 | `agy_ide_bridge/pkg/devicelink/activation.go` | `bridge/pkg/devicelink/activation.go` |
+| Repo 3 | `agy_ide_bridge/pkg/devicelink/admin_linux.go` | `bridge/pkg/devicelink/admin_linux.go` |
+| Repo 3 | `agy_ide_bridge/pkg/devicelink/admin_linux_test.go` | `bridge/pkg/devicelink/admin_linux_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/devicelink/console_linux.go` | `bridge/pkg/devicelink/console_linux.go` |
+| Repo 3 | `agy_ide_bridge/pkg/devicelink/console_other.go` | `bridge/pkg/devicelink/console_other.go` |
+| Repo 3 | `agy_ide_bridge/pkg/devicelink/desktop.go` | `bridge/pkg/devicelink/desktop.go` |
+| Repo 3 | `agy_ide_bridge/pkg/devicelink/desktop_http_test.go` | `bridge/pkg/devicelink/desktop_http_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/devicelink/desktop_test.go` | `bridge/pkg/devicelink/desktop_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/devicelink/dispatch.go` | `bridge/pkg/devicelink/dispatch.go` |
+| Repo 3 | `agy_ide_bridge/pkg/devicelink/dispatch_test.go` | `bridge/pkg/devicelink/dispatch_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/devicelink/enrollment.go` | `bridge/pkg/devicelink/enrollment.go` |
+| Repo 3 | `agy_ide_bridge/pkg/devicelink/enrollment_test.go` | `bridge/pkg/devicelink/enrollment_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/devicelink/ipc.go` | `bridge/pkg/devicelink/ipc.go` |
+| Repo 3 | `agy_ide_bridge/pkg/devicelink/ipc_test.go` | `bridge/pkg/devicelink/ipc_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/devicelink/network.go` | `bridge/pkg/devicelink/network.go` |
+| Repo 3 | `agy_ide_bridge/pkg/devicelink/network_test.go` | `bridge/pkg/devicelink/network_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/devicelink/operator_unix.go` | `bridge/pkg/devicelink/operator_unix.go` |
+| Repo 3 | `agy_ide_bridge/pkg/devicelink/operator_unix_test.go` | `bridge/pkg/devicelink/operator_unix_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/devicelink/options.go` | `bridge/pkg/devicelink/options.go` |
+| Repo 3 | `agy_ide_bridge/pkg/devicelink/owner_unix.go` | `bridge/pkg/devicelink/owner_unix.go` |
+| Repo 3 | `agy_ide_bridge/pkg/devicelink/owner_unix_test.go` | `bridge/pkg/devicelink/owner_unix_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/devicelink/owner_windows.go` | `bridge/pkg/devicelink/owner_windows.go` |
+| Repo 3 | `agy_ide_bridge/pkg/devicelink/ownership.go` | `bridge/pkg/devicelink/ownership.go` |
+| Repo 3 | `agy_ide_bridge/pkg/devicelink/ownership_test.go` | `bridge/pkg/devicelink/ownership_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/devicelink/permission_ipc.go` | `bridge/pkg/devicelink/permission_ipc.go` |
+| Repo 3 | `agy_ide_bridge/pkg/devicelink/permissions.go` | `bridge/pkg/devicelink/permissions.go` |
+| Repo 3 | `agy_ide_bridge/pkg/devicelink/permissions_test.go` | `bridge/pkg/devicelink/permissions_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/devicelink/pins.go` | `bridge/pkg/devicelink/pins.go` |
+| Repo 3 | `agy_ide_bridge/pkg/devicelink/pipes.go` | `bridge/pkg/devicelink/pipes.go` |
+| Repo 3 | `agy_ide_bridge/pkg/devicelink/policy_store.go` | `bridge/pkg/devicelink/policy_store.go` |
+| Repo 3 | `agy_ide_bridge/pkg/devicelink/recovery.go` | `bridge/pkg/devicelink/recovery.go` |
+| Repo 3 | `agy_ide_bridge/pkg/devicelink/recovery_test.go` | `bridge/pkg/devicelink/recovery_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/devicelink/registry.go` | `bridge/pkg/devicelink/registry.go` |
+| Repo 3 | `agy_ide_bridge/pkg/devicelink/runtime.go` | `bridge/pkg/devicelink/runtime.go` |
+| Repo 3 | `agy_ide_bridge/pkg/devicelink/runtime_test.go` | `bridge/pkg/devicelink/runtime_test.go` |
+| Repo 3 | `agy_ide_bridge/pkg/devicelink/services.go` | `bridge/pkg/devicelink/services.go` |
+| Repo 3 | `agy_ide_bridge/pkg/devicelink/session.go` | `bridge/pkg/devicelink/session.go` |
+| Repo 3 | `agy_ide_bridge/pkg/devicelink/transport_auth.go` | `bridge/pkg/devicelink/transport_auth.go` |

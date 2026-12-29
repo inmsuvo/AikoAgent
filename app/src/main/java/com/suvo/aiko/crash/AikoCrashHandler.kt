@@ -23,6 +23,7 @@ object AikoCrashHandler {
     fun install(app: Application) {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         if (isCrashProcess(app)) return
+        runCatching { app.registerActivityLifecycleCallbacks(AikoCrashBreadcrumbs.activityCallbacks) }
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             val shown = runCatching {
                 reportFile(app).apply { parentFile?.mkdirs() }.writeText(buildReport(app, thread, error))
@@ -63,6 +64,8 @@ object AikoCrashHandler {
             appendLine("CPU: ${safe { Build.SUPPORTED_ABIS.joinToString(", ") }}")
             appendLine("Thread: ${thread.name}")
             appendLine("Uptime: ${safe { formatDuration(SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime()) }}")
+            appendLine("On screen: ${safe { if (AikoCrashBreadcrumbs.isInForeground) "yes" else "no (background)" }}")
+            appendLine("Active agent: ${safe { AikoCrashBreadcrumbs.activeAgent ?: "none" }}")
             appendLine("JVM Memory: used ${(rt.totalMemory() - rt.freeMemory()) / mb} MB / max ${rt.maxMemory() / mb} MB")
             appendLine("Phone Memory: ${safe {
                 val info = ActivityManager.MemoryInfo()
@@ -70,6 +73,9 @@ object AikoCrashHandler {
                 "${info.availMem / mb} MB free / ${info.totalMem / mb} MB total (low=${info.lowMemory})"
             }}")
             appendLine("Storage: ${safe { "${ctx.filesDir.usableSpace / mb} MB free / ${ctx.filesDir.totalSpace / mb} MB total" }}")
+            appendLine("Last screens (oldest first):")
+            safe { AikoCrashBreadcrumbs.lines().ifEmpty { listOf("none") }.joinToString("\n") { "  $it" } }
+                .let { appendLine(it) }
             appendLine()
             append(trace)
         }

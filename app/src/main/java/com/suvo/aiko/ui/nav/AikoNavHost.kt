@@ -16,6 +16,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -24,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import com.suvo.aiko.crash.AikoCrashBreadcrumbs
 import com.suvo.aiko.data.AikoSettingsState
 import com.suvo.aiko.ui.screens.AikoAutomateHubScreen
 import com.suvo.aiko.ui.screens.AikoChatHubScreen
@@ -46,6 +48,10 @@ fun AikoNavHost(
 ) {
     var activeHub by rememberSaveable { mutableStateOf(AikoHub.CHAT) }
     val haptics = LocalHapticFeedback.current
+
+    LaunchedEffect(activeHub) {
+        AikoCrashBreadcrumbs.add("hub: ${activeHub.label}")
+    }
 
     BackHandler(enabled = activeHub != AikoHub.CHAT) {
         activeHub = AikoHub.CHAT
