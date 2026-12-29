@@ -14,8 +14,8 @@ android {
         minSdk = 26
         // targetSdk 28 allows executing in-app Linux/CLI binaries on Android 10+.
         targetSdk = 28
-        versionCode = 8
-        versionName = "1.0.0-3in1-v7"
+        versionCode = 9
+        versionName = "1.0.0-3in1-v8"
     }
 
     buildTypes {

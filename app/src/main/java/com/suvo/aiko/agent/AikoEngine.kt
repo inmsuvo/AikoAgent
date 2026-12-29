@@ -58,6 +58,9 @@ import com.suvo.aiko.codemode.CodeModeExecuteOptions
 import com.suvo.aiko.codemode.CodeModeOutputItem
 import com.suvo.aiko.codemode.CodeModeResult
 import com.suvo.aiko.codemode.CodeModeSandbox
+import com.suvo.aiko.screen.DisplayNodeExtractor
+import com.suvo.aiko.screen.DisplayNodeTable
+import com.suvo.aiko.screen.TreeFormatter
 import com.suvo.aiko.tools.AikoCodeModeTools
 import com.suvo.aiko.tools.AikoVoiceTools
 import com.suvo.aiko.voice.AudioPlayback
@@ -393,6 +396,28 @@ object AikoEngine {
                 tts.close()
             }
         }
+    }
+
+
+    fun dumpSemanticTree(): String {
+        if (!initialized) return "Engine not initialized."
+        val svc = AgentAccessibilityService.get()
+            ?: return "Accessibility service is not connected."
+        val root = svc.root() ?: return "No active window root."
+        val dm = appCtx.resources.displayMetrics
+        val table = DisplayNodeTable()
+        val ver = table.mintVersion()
+        val pkg = svc.foregroundPackage().orEmpty().ifBlank { "unknown" }
+        val extracted = DisplayNodeExtractor.extract(root, dm.widthPixels, dm.heightPixels, pkg, ver)
+        return TreeFormatter.toYaml(
+            root = extracted.root,
+            screenWidth = dm.widthPixels,
+            screenHeight = dm.heightPixels,
+            appPackage = pkg,
+            version = ver,
+            totalNodesCount = extracted.nodes.size,
+            depthExceeded = extracted.depthExceeded
+        )
     }
 
     fun clearError() {
