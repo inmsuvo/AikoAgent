@@ -14,8 +14,8 @@ android {
         minSdk = 26
         // targetSdk 28 allows executing in-app Linux/CLI binaries on Android 10+.
         targetSdk = 28
-        versionCode = 18
-        versionName = "1.0.0-3in1-v17"
+        versionCode = 19
+        versionName = "1.0.0-3in1-v18"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")

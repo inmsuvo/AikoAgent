@@ -61,7 +61,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.suvo.aiko.BuildConfig
+import com.suvo.aiko.ui.components.AikoCodeEditorCard
 import com.suvo.aiko.ui.components.AikoPetCard
+import com.suvo.aiko.miniapps.AikoMiniAppRuntimeCard
+import com.suvo.aiko.security.AikoVpnFirewallService
 import com.suvo.aiko.agent.AikoEngine
 import com.suvo.aiko.core.llm.ProviderConfig
 import com.suvo.aiko.crash.AikoCrashActivity
@@ -237,6 +240,51 @@ fun AikoControlHubScreen(onRequestNotifications: () -> Unit) {
                             pointerVisible = false
                         }
                     ) { Text("Hide") }
+                }
+            }
+        }
+
+        val vpnState by AikoVpnFirewallService.state.collectAsState()
+        var blockedPkgInput by rememberSaveable { mutableStateOf("") }
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Local VPN Firewall (F14)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    text = vpnState.statusMessage,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = blockedPkgInput,
+                    onValueChange = { blockedPkgInput = it },
+                    label = { Text("Blocked package names (comma-separated)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        enabled = !vpnState.active,
+                        onClick = {
+                            val prep = AikoVpnFirewallService.prepareIntent(ctx)
+                            if (prep != null) {
+                                runCatching { ctx.startActivity(prep) }
+                                    .onFailure { Toast.makeText(ctx, "Grant VPN permission first", Toast.LENGTH_SHORT).show() }
+                            } else {
+                                val pkgs = blockedPkgInput.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+                                AikoVpnFirewallService.startFirewall(ctx, pkgs)
+                            }
+                        }
+                    ) { Text("Start Firewall") }
+                    OutlinedButton(
+                        enabled = vpnState.active,
+                        onClick = { AikoVpnFirewallService.stopFirewall(ctx) }
+                    ) { Text("Stop") }
                 }
             }
         }
@@ -458,6 +506,8 @@ fun AikoLabHubScreen() {
             }
         }
 
+        AikoCodeEditorCard()
+
         // QuickJS Code-Mode Sandbox Card
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -591,6 +641,7 @@ fun AikoAutomateHubScreen() {
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        AikoMiniAppRuntimeCard()
         var teamName by remember { mutableStateOf("") }
         var teamPurpose by remember { mutableStateOf("") }
         var teamsTick by remember { mutableIntStateOf(0) }
