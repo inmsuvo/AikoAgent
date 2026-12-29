@@ -14,6 +14,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import com.suvo.aiko.terminal.AikoPtySession
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -220,6 +227,17 @@ fun AikoLabHubScreen() {
     val scope = rememberCoroutineScope()
     val engine by AikoEngine.state.collectAsState()
     val crashFile = remember { AikoCrashHandler.reportFile(ctx) }
+    val ptyState by AikoPtySession.state.collectAsState()
+    var ptyInput by rememberSaveable { mutableStateOf("") }
+    val ptyScroll = rememberScrollState()
+    LaunchedEffect(Unit) {
+        if (!ptyState.running && ptyState.output.isEmpty()) {
+            AikoPtySession.start(ctx)
+        }
+    }
+    LaunchedEffect(ptyState.output.length) {
+        ptyScroll.scrollTo(ptyScroll.maxValue)
+    }
     var hasCrashReport by remember { mutableStateOf(crashFile.exists()) }
 
     var command by rememberSaveable { mutableStateOf("id && pwd && ls -la") }
@@ -242,6 +260,94 @@ fun AikoLabHubScreen() {
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold
         )
+
+        // Native JNI PTY Interactive Terminal Card (libaiko_pty.so)
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Native PTY Terminal",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = if (ptyState.running) "PID ${ptyState.pid} · LIVE" else "STOPPED",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (ptyState.running) Color(0xFF2E7D32) else MaterialTheme.colorScheme.error,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                if (!ptyState.error.isNullOrBlank()) {
+                    Text(
+                        text = ptyState.error ?: "",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 160.dp, max = 260.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color(0xFF0E1116))
+                        .padding(10.dp)
+                        .verticalScroll(ptyScroll)
+                ) {
+                    Text(
+                        text = ptyState.output.ifBlank { "Starting native PTY..." },
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = FontFamily.Monospace,
+                        color = Color(0xFFD6F5D6)
+                    )
+                }
+
+                OutlinedTextField(
+                    value = ptyInput,
+                    onValueChange = { ptyInput = it },
+                    label = { Text("Terminal input (stdin)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        enabled = ptyState.running,
+                        onClick = {
+                            val line = ptyInput
+                            ptyInput = ""
+                            AikoPtySession.writeLine(line)
+                        }
+                    ) { Text("Send") }
+
+                    OutlinedButton(
+                        enabled = ptyState.running,
+                        onClick = { AikoPtySession.sendCtrlC() }
+                    ) { Text("Ctrl+C") }
+
+                    OutlinedButton(
+                        enabled = ptyState.running,
+                        onClick = { AikoPtySession.clear() }
+                    ) { Text("Clear") }
+
+                    OutlinedButton(
+                        onClick = { AikoPtySession.start(ctx) }
+                    ) { Text(if (ptyState.running) "Restart" else "Start") }
+                }
+            }
+        }
 
         // Interactive Local / Shizuku Shell Card
         Card(
