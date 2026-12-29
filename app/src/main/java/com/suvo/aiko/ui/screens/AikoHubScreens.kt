@@ -25,6 +25,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -36,6 +37,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,12 +62,18 @@ import kotlinx.coroutines.launch
 @Composable
 fun AikoControlHubScreen(onRequestNotifications: () -> Unit) {
     val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
+    val engine by AikoEngine.state.collectAsState()
     var refreshTick by remember { mutableIntStateOf(0) }
+    var screenDump by remember { mutableStateOf<String?>(null) }
 
     DisposableEffect(lifecycleOwner) {
         val obs = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) refreshTick++
+            if (event == Lifecycle.Event.ON_RESUME) {
+                refreshTick++
+                AikoEngine.refreshDeviceStatus()
+            }
         }
         lifecycleOwner.lifecycle.addObserver(obs)
         onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
@@ -77,17 +85,6 @@ fun AikoControlHubScreen(onRequestNotifications: () -> Unit) {
             PackageManager.PERMISSION_GRANTED
     }
     val overlayGranted = remember(refreshTick) { Settings.canDrawOverlays(ctx) }
-    val shizukuInstalled = remember(refreshTick) {
-        runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                ctx.packageManager.getPackageInfo("moe.shizuku.privileged.api", PackageManager.PackageInfoFlags.of(0))
-            } else {
-                @Suppress("DEPRECATION")
-                ctx.packageManager.getPackageInfo("moe.shizuku.privileged.api", 0)
-            }
-            true
-        }.getOrDefault(false)
-    }
 
     Column(
         modifier = Modifier
@@ -97,14 +94,49 @@ fun AikoControlHubScreen(onRequestNotifications: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
-            text = "Device Control Readiness",
+            text = "Device Control",
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold
         )
         Text(
-            text = "Live status checked directly from Android system APIs.",
+            text = "${engine.toolCount} agent tools active • Accessibility & Shizuku live bindings.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        StatusActionCard(
+            title = "Accessibility Service",
+            status = if (engine.accessibilityConnected) "Connected (UI tree & gestures ready)" else "Not enabled",
+            actionLabel = if (engine.accessibilityConnected) "Read Screen" else "Enable",
+            onAction = {
+                if (engine.accessibilityConnected) {
+                    scope.launch {
+                        val res = AikoEngine.readLiveScreenTree()
+                        screenDump = res.fold(
+                            onSuccess = { it.take(3000) },
+                            onFailure = { "Error: ${it.message}" }
+                        )
+                    }
+                } else {
+                    runCatching { ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                        .onFailure { Toast.makeText(ctx, "Cannot open Accessibility settings", Toast.LENGTH_SHORT).show() }
+                }
+            }
+        )
+
+        StatusActionCard(
+            title = "Shizuku Privileged Shell",
+            status = buildString {
+                append(engine.shizukuState)
+                if (engine.shizukuIdentity.isNotBlank()) append(" (${engine.shizukuIdentity})")
+            },
+            actionLabel = if (engine.shizukuState == "NEEDS_PERMISSION") "Grant" else "Refresh",
+            onAction = {
+                if (engine.shizukuState == "NEEDS_PERMISSION") {
+                    AikoEngine.requestShizukuPermission()
+                }
+                AikoEngine.refreshDeviceStatus()
+            }
         )
 
         StatusActionCard(
@@ -128,20 +160,43 @@ fun AikoControlHubScreen(onRequestNotifications: () -> Unit) {
             }
         )
 
-        StatusActionCard(
-            title = "Shizuku App",
-            status = if (shizukuInstalled) "Installed" else "Not installed",
-            actionLabel = "Refresh",
-            onAction = { refreshTick++ }
-        )
+        screenDump?.let { dump ->
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Live Accessibility Tree", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        TextButton(onClick = { screenDump = null }) { Text("Clear") }
+                    }
+                    Text(
+                        text = dump,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+            }
+        }
     }
 }
 
 @Composable
 fun AikoLabHubScreen() {
     val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val engine by AikoEngine.state.collectAsState()
     val crashFile = remember { AikoCrashHandler.reportFile(ctx) }
     var hasCrashReport by remember { mutableStateOf(crashFile.exists()) }
+
+    var command by rememberSaveable { mutableStateOf("id && pwd && ls -la") }
+    var useShizuku by rememberSaveable { mutableStateOf(false) }
+    var runningCmd by remember { mutableStateOf(false) }
+    var shellOutput by rememberSaveable { mutableStateOf("") }
 
     Column(
         modifier = Modifier
@@ -151,11 +206,111 @@ fun AikoLabHubScreen() {
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Text(
-            text = "Runtime Diagnostics",
+            text = "Lab & Shell",
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold
         )
 
+        // Interactive Local / Shizuku Shell Card
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("In-App Shell Console", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = !useShizuku,
+                        onClick = { useShizuku = false },
+                        label = { Text("Local Shell") }
+                    )
+                    FilterChip(
+                        selected = useShizuku,
+                        onClick = { useShizuku = true },
+                        label = { Text("Shizuku (${engine.shizukuState})") }
+                    )
+                }
+
+                OutlinedTextField(
+                    value = command,
+                    onValueChange = { command = it },
+                    label = { Text("Command") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        enabled = !runningCmd && command.isNotBlank(),
+                        onClick = {
+                            runningCmd = true
+                            scope.launch {
+                                val res = AikoEngine.runShell(command.trim(), useShizuku)
+                                shellOutput = buildString {
+                                    append("[${res.backend}] exit=${res.exitCode} (${res.durationMs}ms)\n")
+                                    if (!res.error.isNullOrBlank()) append("error: ${res.error}\n")
+                                    if (res.stdout.isNotBlank()) append(res.stdout)
+                                    if (res.stderr.isNotBlank()) append("\n[stderr]\n${res.stderr}")
+                                }.trim()
+                                runningCmd = false
+                            }
+                        }
+                    ) { Text(if (runningCmd) "Running..." else "Run") }
+
+                    if (shellOutput.isNotBlank()) {
+                        OutlinedButton(onClick = { shellOutput = "" }) { Text("Clear") }
+                    }
+                }
+
+                if (shellOutput.isNotBlank()) {
+                    Text(
+                        text = shellOutput.take(4000),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+            }
+        }
+
+        // Workspace Files Card
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Workspace Files (${engine.workspaceFiles.size})",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    TextButton(onClick = { AikoEngine.refreshDeviceStatus() }) { Text("Refresh") }
+                }
+                if (engine.workspaceFiles.isEmpty()) {
+                    Text(
+                        text = "Workspace is empty. Agent file_write and shell commands store files here.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    engine.workspaceFiles.take(25).forEach { entry ->
+                        Text(entry, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+                    }
+                }
+            }
+        }
+
+        // Runtime Diagnostics Card
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
@@ -343,7 +498,6 @@ fun AikoSettingsHubScreen(
             fontWeight = FontWeight.Bold
         )
 
-        // LLM Providers card
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)

@@ -6,4 +6,6 @@
     <string name="crash_copied">Crash report copied</string>
     <string name="crash_share_title">Share Aiko crash report</string>
     <string name="crash_share_failed">No app available to share the report</string>
+    <string name="accessibility_summary">Read UI tree and perform gestures when you ask Aiko to control the screen</string>
+    <string name="accessibility_description">Aiko reads on-screen elements and performs tap, swipe, type, and navigation actions only when triggered by your agent tools. Password fields are skipped.</string>
 </resources>

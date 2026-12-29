@@ -36,7 +36,14 @@ import com.suvo.aiko.data.Settings
 import com.suvo.aiko.data.SqlMemoryStore
 import com.suvo.aiko.data.TaskRepo
 import com.suvo.aiko.data.UsageStore
+import com.suvo.aiko.device.accessibility.AgentAccessibilityService
+import com.suvo.aiko.device.accessibility.ScreenReader
+import com.suvo.aiko.device.shizuku.ShizukuManager
+import com.suvo.aiko.files.Workspace
+import com.suvo.aiko.terminal.ExecResult
+import com.suvo.aiko.terminal.LocalShellBackend
 import com.suvo.aiko.tools.AikoBuiltinTools
+import com.suvo.aiko.tools.AikoDeviceTools
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -50,6 +57,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -62,6 +70,11 @@ data class AikoEngineState(
     val messages: List<ChatMessage> = emptyList(),
     val recentTasks: List<TaskState> = emptyList(),
     val memories: List<MemoryEntry> = emptyList(),
+    val shizukuState: String = "NOT_INSTALLED",
+    val shizukuIdentity: String = "",
+    val accessibilityConnected: Boolean = false,
+    val workspaceFiles: List<String> = emptyList(),
+    val toolCount: Int = 0,
     val isRunning: Boolean = false,
     val isPaused: Boolean = false,
     val streamingText: String = "",
@@ -86,6 +99,9 @@ object AikoEngine {
     private lateinit var toolRegistry: ToolRegistry
     private lateinit var approvalPolicy: ApprovalPolicy
     private lateinit var toolExecutor: ToolExecutor
+    private lateinit var shizuku: ShizukuManager
+    private lateinit var localShell: LocalShellBackend
+    private lateinit var workspace: Workspace
 
     @Volatile private var initialized = false
     @Volatile private var activeLoop: AgentLoop? = null
@@ -110,8 +126,16 @@ object AikoEngine {
             usageStore = UsageStore(db)
             auditLog = AuditLog(db)
 
+            workspace = Workspace(appCtx)
+            val tmpDir = File(appCtx.cacheDir, "shell_tmp").apply { mkdirs() }
+            localShell = LocalShellBackend(workspace.root(), tmpDir, emptyMap())
+            shizuku = ShizukuManager(appCtx)
+            shizuku.addListener { refreshDeviceStatus() }
+            AgentAccessibilityService.addListener { refreshDeviceStatus() }
+
             toolRegistry = ToolRegistry()
             AikoBuiltinTools.registerAll(toolRegistry, memoryStore, settings)
+            AikoDeviceTools.registerAll(toolRegistry, appCtx, shizuku, localShell, workspace)
 
             approvalPolicy = ApprovalPolicy()
             settings.applyTo(approvalPolicy)
@@ -147,6 +171,52 @@ object AikoEngine {
         }
     }
 
+    fun refreshDeviceStatus() {
+        if (!initialized) return
+        scope.launch {
+            val st = shizuku.state().name
+            val id = runCatching { shizuku.identity() }.getOrDefault("")
+            val a11y = AgentAccessibilityService.isConnected()
+            val files = workspace.root().listFiles()
+                ?.sortedBy { it.name.lowercase() }
+                ?.map { if (it.isDirectory) "[D] ${it.name}" else "${it.name} (${it.length()} B)" }
+                ?: emptyList()
+            _state.update {
+                it.copy(
+                    shizukuState = st,
+                    shizukuIdentity = id,
+                    accessibilityConnected = a11y,
+                    workspaceFiles = files,
+                    toolCount = toolRegistry.all().size
+                )
+            }
+        }
+    }
+
+    fun requestShizukuPermission(): Boolean {
+        if (!initialized) return false
+        return shizuku.requestPermission()
+    }
+
+    suspend fun runShell(command: String, useShizuku: Boolean): ExecResult = withContext(Dispatchers.IO) {
+        if (!initialized) return@withContext ExecResult.backendError("aiko", "Engine not initialized")
+        val backend = if (useShizuku) shizuku else localShell
+        val res = backend.run(command, null, 20_000L, CancellationToken())
+        refreshDeviceStatus()
+        res
+    }
+
+    suspend fun readLiveScreenTree(): Result<String> = withContext(Dispatchers.IO) {
+        val svc = AgentAccessibilityService.get()
+            ?: return@withContext Result.failure(IllegalStateException("Accessibility service not enabled"))
+        try {
+            val snap = ScreenReader.read(svc, appCtx.resources.displayMetrics, 80, false)
+            Result.success(snap.json.toString(2))
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
+    }
+
     fun refreshAll() {
         if (!initialized) return
         scope.launch {
@@ -171,9 +241,11 @@ object AikoEngine {
                     activeConversationId = currentId,
                     messages = msgs,
                     recentTasks = tasks,
-                    memories = mems
+                    memories = mems,
+                    toolCount = toolRegistry.all().size
                 )
             }
+            refreshDeviceStatus()
         }
     }
 
@@ -311,8 +383,7 @@ object AikoEngine {
             val convId = if (_state.value.activeConversationId > 0) {
                 _state.value.activeConversationId
             } else {
-                val title = text.take(42)
-                conversationRepo.create(title, "aiko")
+                conversationRepo.create(text.take(42), "aiko")
             }
 
             val existingConv = conversationRepo.get(convId)
