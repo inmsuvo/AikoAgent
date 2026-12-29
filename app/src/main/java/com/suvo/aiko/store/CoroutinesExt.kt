@@ -27,3 +27,15 @@ internal inline fun <R> tryOrNull(block: () -> R): R? {
         null
     }
 }
+
+internal inline fun tryIgnore(block: () -> Unit) {
+    try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: InterruptedException) {
+        Thread.currentThread().interrupt()
+        throw e
+    } catch (_: Throwable) {
+    }
+}

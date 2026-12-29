@@ -180,7 +180,7 @@ object AikoEngine {
             AikoCodeModeTools.registerAll(toolRegistry, codeSandbox)
             miniAppKv = MiniAppKv(File(appCtx.filesDir, "aiko_kv.db"))
             teamFiles = TeamFiles.under(appCtx.filesDir)
-            AikoWorkspaceExtraTools.registerAll(toolRegistry, miniAppKv, teamFiles)
+            AikoWorkspaceExtraTools.registerAll(toolRegistry, appCtx, miniAppKv, teamFiles)
             AikoAdvancedTools.registerAll(toolRegistry, appCtx, connectorRepo) { pkg ->
                 runBlocking { launchOnVirtualDisplaySync(pkg) }
             }

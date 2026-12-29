@@ -1,5 +1,8 @@
 package com.suvo.aiko.tools
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import com.suvo.aiko.core.tools.RiskLevel
 import com.suvo.aiko.core.tools.Tool
 import com.suvo.aiko.core.tools.ToolInvocation
@@ -15,12 +18,13 @@ import java.util.UUID
 
 object AikoWorkspaceExtraTools {
 
-    fun registerAll(registry: ToolRegistry, kv: MiniAppKv, teamFiles: TeamFiles) {
+    fun registerAll(registry: ToolRegistry, ctx: Context, kv: MiniAppKv, teamFiles: TeamFiles) {
         registry.register(kvSetTool(kv))
         registry.register(kvGetTool(kv))
         registry.register(kvListTool(kv))
         registry.register(teamListTool(teamFiles))
         registry.register(teamCreateTool(teamFiles))
+        registry.register(openUriTool(ctx))
     }
 
     private fun kvSetTool(kv: MiniAppKv): Tool = object : Tool {
@@ -129,6 +133,35 @@ object AikoWorkspaceExtraTools {
             val team = Team(id = id, name = name, purpose = purpose)
             teamFiles.writeTeam(team)
             return ToolResult.ok("Created team '$name' ($id)", J.obj("id", id, "name", name, "purpose", purpose))
+        }
+    }
+
+    private fun openUriTool(ctx: Context): Tool = object : Tool {
+        override fun spec(): ToolSpec = ToolSpec.builder("open_uri")
+            .description("Opens a safe http/https/mailto/tel URI via Android system intent.")
+            .schema(
+                """{"type":"object","properties":{
+                    "uri":{"type":"string","description":"URI to open, e.g. https://example.com"}
+                },"required":["uri"]}"""
+            )
+            .risk(RiskLevel.LOW)
+            .build()
+
+        override fun execute(inv: ToolInvocation): ToolResult {
+            val raw = inv.str("uri").trim()
+            if (raw.isEmpty()) return ToolResult.fail("uri is required")
+            val parsed = Uri.parse(raw)
+            val scheme = parsed.scheme?.lowercase().orEmpty()
+            if (scheme !in setOf("http", "https", "mailto", "tel", "geo")) {
+                return ToolResult.fail("Blocked unsupported URI scheme: $scheme")
+            }
+            return try {
+                val intent = Intent(Intent.ACTION_VIEW, parsed).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                ctx.startActivity(intent)
+                ToolResult.ok("Opened URI: $raw")
+            } catch (t: Throwable) {
+                ToolResult.fail("Failed to open URI: ${t.message}")
+            }
         }
     }
 }
