@@ -9,7 +9,9 @@ import com.suvo.aiko.core.tools.ToolInvocation
 import com.suvo.aiko.core.tools.ToolRegistry
 import com.suvo.aiko.core.tools.ToolResult
 import com.suvo.aiko.core.tools.ToolSpec
+import com.suvo.aiko.files.CacheJanitor
 import com.suvo.aiko.miniapps.MiniAppKv
+import com.suvo.aiko.telemetry.DeviceProfileReader
 import com.suvo.aiko.teams.Team
 import com.suvo.aiko.teams.TeamFiles
 import org.json.JSONArray
@@ -25,6 +27,8 @@ object AikoWorkspaceExtraTools {
         registry.register(teamListTool(teamFiles))
         registry.register(teamCreateTool(teamFiles))
         registry.register(openUriTool(ctx))
+        registry.register(deviceProfileTool(ctx))
+        registry.register(cacheCleanTool(ctx))
     }
 
     private fun kvSetTool(kv: MiniAppKv): Tool = object : Tool {
@@ -161,6 +165,40 @@ object AikoWorkspaceExtraTools {
                 ToolResult.ok("Opened URI: $raw")
             } catch (t: Throwable) {
                 ToolResult.fail("Failed to open URI: ${t.message}")
+            }
+        }
+    }
+
+    private fun deviceProfileTool(ctx: Context): Tool = object : Tool {
+        override fun spec(): ToolSpec = ToolSpec.builder("device_profile")
+            .description("Reads the Android device hardware, OS, ABI, locale, and display profile.")
+            .schema("""{"type":"object","properties":{}}""")
+            .risk(RiskLevel.LOW)
+            .build()
+
+        override fun execute(inv: ToolInvocation): ToolResult {
+            return try {
+                val profile = DeviceProfileReader.read(ctx)
+                ToolResult.ok(profile.toString())
+            } catch (t: Throwable) {
+                ToolResult.fail("Failed to read device profile: ${t.message}")
+            }
+        }
+    }
+
+    private fun cacheCleanTool(ctx: Context): Tool = object : Tool {
+        override fun spec(): ToolSpec = ToolSpec.builder("cache_clean")
+            .description("Sweeps stale temporary files from Aiko's cache directories.")
+            .schema("""{"type":"object","properties":{}}""")
+            .risk(RiskLevel.LOW)
+            .build()
+
+        override fun execute(inv: ToolInvocation): ToolResult {
+            return try {
+                CacheJanitor.trimAll(ctx, force = true)
+                ToolResult.ok("Cache sweep completed.")
+            } catch (t: Throwable) {
+                ToolResult.fail("Cache sweep failed: ${t.message}")
             }
         }
     }
