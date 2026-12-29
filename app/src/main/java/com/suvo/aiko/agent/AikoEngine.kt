@@ -1,0 +1,486 @@
+package com.suvo.aiko.agent
+
+import android.content.Context
+import com.suvo.aiko.core.agent.AgentHost
+import com.suvo.aiko.core.agent.AgentListener
+import com.suvo.aiko.core.agent.AgentLoop
+import com.suvo.aiko.core.agent.HistorySanitizer
+import com.suvo.aiko.core.agent.PromptAssembler
+import com.suvo.aiko.core.agent.TaskState
+import com.suvo.aiko.core.llm.ChatMessage
+import com.suvo.aiko.core.llm.LlmClient
+import com.suvo.aiko.core.llm.OpenAiCompatClient
+import com.suvo.aiko.core.llm.ProviderConfig
+import com.suvo.aiko.core.llm.ToolCall
+import com.suvo.aiko.core.memory.ContextCompactor
+import com.suvo.aiko.core.memory.MemoryEntry
+import com.suvo.aiko.core.memory.MemoryRanker
+import com.suvo.aiko.core.memory.TokenEstimator
+import com.suvo.aiko.core.tools.ApprovalPolicy
+import com.suvo.aiko.core.tools.Approver
+import com.suvo.aiko.core.tools.Capability
+import com.suvo.aiko.core.tools.CapabilityProvider
+import com.suvo.aiko.core.tools.CapabilityState
+import com.suvo.aiko.core.tools.ToolEvent
+import com.suvo.aiko.core.tools.ToolExecutor
+import com.suvo.aiko.core.tools.ToolRegistry
+import com.suvo.aiko.core.tools.ToolResult
+import com.suvo.aiko.core.util.CancellationToken
+import com.suvo.aiko.crash.AikoCrashBreadcrumbs
+import com.suvo.aiko.data.AuditLog
+import com.suvo.aiko.data.ConversationRepo
+import com.suvo.aiko.data.Db
+import com.suvo.aiko.data.ProviderRepo
+import com.suvo.aiko.data.SecretStore
+import com.suvo.aiko.data.Settings
+import com.suvo.aiko.data.SqlMemoryStore
+import com.suvo.aiko.data.TaskRepo
+import com.suvo.aiko.data.UsageStore
+import com.suvo.aiko.tools.AikoBuiltinTools
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONArray
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+data class AikoEngineState(
+    val providers: List<ProviderConfig> = emptyList(),
+    val activeProvider: ProviderConfig? = null,
+    val conversations: List<ConversationRepo.Conversation> = emptyList(),
+    val activeConversationId: Long = -1L,
+    val messages: List<ChatMessage> = emptyList(),
+    val recentTasks: List<TaskState> = emptyList(),
+    val memories: List<MemoryEntry> = emptyList(),
+    val isRunning: Boolean = false,
+    val isPaused: Boolean = false,
+    val streamingText: String = "",
+    val streamingReasoning: String = "",
+    val activeToolStatus: String = "",
+    val pendingApproval: Approver.Request? = null,
+    val lastError: String? = null
+)
+
+object AikoEngine {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private lateinit var appCtx: Context
+    private lateinit var db: Db
+    private lateinit var settings: Settings
+    private lateinit var providerRepo: ProviderRepo
+    private lateinit var conversationRepo: ConversationRepo
+    private lateinit var memoryStore: SqlMemoryStore
+    private lateinit var taskRepo: TaskRepo
+    private lateinit var usageStore: UsageStore
+    private lateinit var auditLog: AuditLog
+    private lateinit var toolRegistry: ToolRegistry
+    private lateinit var approvalPolicy: ApprovalPolicy
+    private lateinit var toolExecutor: ToolExecutor
+
+    @Volatile private var initialized = false
+    @Volatile private var activeLoop: AgentLoop? = null
+    @Volatile private var activeCancel: CancellationToken? = null
+    @Volatile private var approvalDeferred: CompletableDeferred<Approver.Outcome>? = null
+
+    private val _state = MutableStateFlow(AikoEngineState())
+    val state: StateFlow<AikoEngineState> = _state.asStateFlow()
+
+    fun init(ctx: Context) {
+        if (initialized) return
+        synchronized(this) {
+            if (initialized) return
+            appCtx = ctx.applicationContext
+            SecretStore.attach(appCtx)
+            db = Db.get(appCtx)
+            settings = Settings.get(appCtx)
+            providerRepo = ProviderRepo(db, SecretStore.get())
+            conversationRepo = ConversationRepo(db)
+            memoryStore = SqlMemoryStore(db)
+            taskRepo = TaskRepo(db)
+            usageStore = UsageStore(db)
+            auditLog = AuditLog(db)
+
+            toolRegistry = ToolRegistry()
+            AikoBuiltinTools.registerAll(toolRegistry, memoryStore, settings)
+
+            approvalPolicy = ApprovalPolicy()
+            settings.applyTo(approvalPolicy)
+
+            val capabilities = object : CapabilityProvider {
+                override fun state(capability: Capability): CapabilityState = CapabilityState.AVAILABLE
+                override fun detail(capability: Capability): String = "ready"
+            }
+
+            val approver = Approver { req, timeoutMs, cancel ->
+                val deferred = CompletableDeferred<Approver.Outcome>()
+                approvalDeferred = deferred
+                cancel.onCancel { deferred.complete(Approver.Outcome.DENIED) }
+                _state.update { it.copy(pendingApproval = req) }
+                val outcome = runBlocking {
+                    withTimeoutOrNull(timeoutMs) { deferred.await() } ?: Approver.Outcome.TIMED_OUT
+                }
+                approvalDeferred = null
+                _state.update { it.copy(pendingApproval = null) }
+                outcome
+            }
+
+            val sink = ToolEvent.Sink { ev ->
+                try {
+                    auditLog.record(ev)
+                } catch (_: Throwable) {
+                }
+            }
+
+            toolExecutor = ToolExecutor(toolRegistry, capabilities, approvalPolicy, approver, sink)
+            initialized = true
+            refreshAll()
+        }
+    }
+
+    fun refreshAll() {
+        if (!initialized) return
+        scope.launch {
+            val providers = providerRepo.list()
+            val activeProv = providerRepo.active()
+            val convs = conversationRepo.list(null, 50)
+            val currentId = _state.value.activeConversationId.let { id ->
+                if (id > 0 && convs.any { it.id == id }) id else convs.firstOrNull()?.id ?: -1L
+            }
+            val msgs = if (currentId > 0) {
+                conversationRepo.messages(currentId, false).map { it.message }
+            } else {
+                emptyList()
+            }
+            val tasks = taskRepo.recent(25)
+            val mems = memoryStore.all(null, 50)
+            _state.update {
+                it.copy(
+                    providers = providers,
+                    activeProvider = activeProv,
+                    conversations = convs,
+                    activeConversationId = currentId,
+                    messages = msgs,
+                    recentTasks = tasks,
+                    memories = mems
+                )
+            }
+        }
+    }
+
+    fun clearError() {
+        _state.update { it.copy(lastError = null) }
+    }
+
+    fun resolveApproval(approved: Boolean) {
+        approvalDeferred?.complete(if (approved) Approver.Outcome.APPROVED else Approver.Outcome.DENIED)
+    }
+
+    fun newConversation() {
+        if (!initialized || _state.value.isRunning) return
+        scope.launch {
+            val id = conversationRepo.create("New chat", "aiko")
+            AikoCrashBreadcrumbs.add("chat: new #$id")
+            _state.update {
+                it.copy(
+                    activeConversationId = id,
+                    messages = emptyList(),
+                    lastError = null
+                )
+            }
+            refreshAll()
+        }
+    }
+
+    fun selectConversation(id: Long) {
+        if (!initialized || _state.value.isRunning) return
+        scope.launch {
+            val msgs = conversationRepo.messages(id, false).map { it.message }
+            _state.update { it.copy(activeConversationId = id, messages = msgs, lastError = null) }
+        }
+    }
+
+    fun deleteConversation(id: Long) {
+        if (!initialized || _state.value.isRunning) return
+        scope.launch {
+            conversationRepo.delete(id)
+            if (_state.value.activeConversationId == id) {
+                _state.update { it.copy(activeConversationId = -1L, messages = emptyList()) }
+            }
+            refreshAll()
+        }
+    }
+
+    fun deleteMemory(id: Long) {
+        if (!initialized) return
+        scope.launch {
+            memoryStore.delete(id)
+            refreshAll()
+        }
+    }
+
+    fun saveProvider(cfg: ProviderConfig, setDefault: Boolean) {
+        if (!initialized) return
+        scope.launch {
+            val id = providerRepo.save(cfg)
+            if (setDefault || providerRepo.list().size == 1) {
+                providerRepo.setDefault(id)
+            }
+            AikoCrashBreadcrumbs.add("provider: saved ${cfg.name}")
+            refreshAll()
+        }
+    }
+
+    fun setDefaultProvider(id: Long) {
+        if (!initialized) return
+        scope.launch {
+            providerRepo.setDefault(id)
+            refreshAll()
+        }
+    }
+
+    fun deleteProvider(id: Long) {
+        if (!initialized) return
+        scope.launch {
+            providerRepo.delete(id)
+            refreshAll()
+        }
+    }
+
+    suspend fun testProvider(cfg: ProviderConfig): Result<String> = withContext(Dispatchers.IO) {
+        val err = cfg.validate()
+        if (err != null) return@withContext Result.failure(IllegalArgumentException(err))
+        try {
+            val reply = OpenAiCompatClient(cfg).testConnection(CancellationToken())
+            Result.success(reply)
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
+    }
+
+    suspend fun fetchModels(cfg: ProviderConfig): Result<List<String>> = withContext(Dispatchers.IO) {
+        if (cfg.baseUrl.isBlank()) return@withContext Result.failure(IllegalArgumentException("Base URL is required"))
+        try {
+            val models = OpenAiCompatClient(cfg).listModels(CancellationToken())
+            Result.success(models)
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
+    }
+
+    fun pauseRun() {
+        activeLoop?.pause()
+        _state.update { it.copy(isPaused = true) }
+    }
+
+    fun resumeRun() {
+        activeLoop?.resume()
+        _state.update { it.copy(isPaused = false) }
+    }
+
+    fun stopRun() {
+        activeCancel?.cancel()
+        approvalDeferred?.complete(Approver.Outcome.DENIED)
+    }
+
+    fun sendMessage(rawText: String) {
+        val text = rawText.trim()
+        if (!initialized || text.isEmpty() || _state.value.isRunning) return
+
+        scope.launch {
+            val provider = providerRepo.active()
+            if (provider == null) {
+                _state.update { it.copy(lastError = "Add an LLM provider in Settings first.") }
+                return@launch
+            }
+            val invalid = provider.validate()
+            if (invalid != null) {
+                _state.update { it.copy(lastError = "Provider config invalid: $invalid") }
+                return@launch
+            }
+
+            val convId = if (_state.value.activeConversationId > 0) {
+                _state.value.activeConversationId
+            } else {
+                val title = text.take(42)
+                conversationRepo.create(title, "aiko")
+            }
+
+            val existingConv = conversationRepo.get(convId)
+            if (existingConv != null && (existingConv.title == "New chat" || existingConv.title.isBlank())) {
+                conversationRepo.rename(convId, text.take(42))
+            }
+
+            settings.applyTo(approvalPolicy)
+            val llm: LlmClient = OpenAiCompatClient(provider)
+            val cancel = CancellationToken()
+            activeCancel = cancel
+
+            val task = TaskState(convId, text)
+            val userMsg = ChatMessage.user(text)
+
+            _state.update {
+                it.copy(
+                    activeConversationId = convId,
+                    isRunning = true,
+                    isPaused = false,
+                    streamingText = "",
+                    streamingReasoning = "",
+                    activeToolStatus = "",
+                    lastError = null
+                )
+            }
+
+            val host = object : AgentHost {
+                override fun buildMessages(t: TaskState): List<ChatMessage> {
+                    val stored = conversationRepo.messages(convId, false)
+                    val history = stored.map { it.message }
+                    val summary = conversationRepo.summary(convId) ?: ""
+                    val candidates = memoryStore.searchCandidates(t.goal, null, 30)
+                    val ranked = MemoryRanker().rank(t.goal, candidates, 6, System.currentTimeMillis())
+
+                    val assembler = PromptAssembler().apply {
+                        characterName = "Aiko"
+                        nowDescription = SimpleDateFormat("EEEE, MMM d, yyyy HH:mm", Locale.US).format(Date())
+                        conversationSummary = summary
+                        taskProgress = if (t.steps().isNotEmpty()) t.progressSummary(10) else ""
+                        memories = ranked
+                        userInstructions = settings.str(Settings.SYSTEM_INSTRUCTIONS, "")
+                    }
+                    val sysPrompt = assembler.build()
+                    val compactor = ContextCompactor().apply {
+                        triggerFraction = settings.contextTriggerFraction().toDouble()
+                    }
+                    val fixedTokens = TokenEstimator.tokens(sysPrompt)
+                    val plan = compactor.plan(history, provider.contextWindowTokens, fixedTokens, false)
+                    val kept = if (!plan.isEmpty()) {
+                        val compacted = compactor.summarize(plan, summary, t.progressSummary(10), llm, cancel)
+                        conversationRepo.applyCompaction(convId, compacted.summary, compacted.compactedIds)
+                        plan.toKeep
+                    } else {
+                        history
+                    }
+
+                    val out = ArrayList<ChatMessage>(kept.size + 1)
+                    out.add(ChatMessage.system(sysPrompt))
+                    out.addAll(HistorySanitizer.sanitize(kept))
+                    return out
+                }
+
+                override fun persist(t: TaskState, message: ChatMessage) {
+                    conversationRepo.append(convId, message, t.id)
+                    val updated = conversationRepo.messages(convId, false).map { it.message }
+                    _state.update { it.copy(messages = updated) }
+                }
+
+                override fun saveTask(t: TaskState) {
+                    taskRepo.save(t)
+                }
+
+                override fun toolDefinitions(): JSONArray {
+                    return if (provider.supportsTools && settings.bool(Settings.TOOL_CALLING, true)) {
+                        toolRegistry.openAiTools(object : CapabilityProvider {
+                            override fun state(capability: Capability): CapabilityState = CapabilityState.AVAILABLE
+                            override fun detail(capability: Capability): String = "ready"
+                        })
+                    } else {
+                        JSONArray()
+                    }
+                }
+
+                override fun compactForOverflow(t: TaskState): Boolean {
+                    val stored = conversationRepo.messages(convId, false)
+                    val history = stored.map { it.message }
+                    val summary = conversationRepo.summary(convId) ?: ""
+                    val compactor = ContextCompactor()
+                    val plan = compactor.plan(history, provider.contextWindowTokens, 2000, true)
+                    if (plan.isEmpty()) return false
+                    val result = compactor.summarize(plan, summary, t.progressSummary(10), llm, cancel)
+                    conversationRepo.applyCompaction(convId, result.summary, result.compactedIds)
+                    return true
+                }
+
+                override fun visionEnabled(): Boolean = provider.supportsVision
+            }
+
+            val listener = object : AgentListener {
+                override fun onTextDelta(t: TaskState, delta: String) {
+                    _state.update { it.copy(streamingText = it.streamingText + delta) }
+                }
+
+                override fun onReasoningDelta(t: TaskState, delta: String) {
+                    _state.update { it.copy(streamingReasoning = it.streamingReasoning + delta) }
+                }
+
+                override fun onToolCallPreparing(t: TaskState, toolName: String) {
+                    _state.update { it.copy(activeToolStatus = "Preparing $toolName...") }
+                }
+
+                override fun onAssistantMessage(t: TaskState, message: ChatMessage) {
+                    _state.update { it.copy(streamingText = "", streamingReasoning = "") }
+                }
+
+                override fun onToolExecuting(t: TaskState, call: ToolCall) {
+                    _state.update { it.copy(activeToolStatus = "Running ${call.name}...") }
+                }
+
+                override fun onToolProgress(t: TaskState, call: ToolCall, message: String) {
+                    _state.update { it.copy(activeToolStatus = "${call.name}: $message") }
+                }
+
+                override fun onToolResult(t: TaskState, call: ToolCall, result: ToolResult) {
+                    _state.update { it.copy(activeToolStatus = "") }
+                }
+
+                override fun onNotice(t: TaskState, notice: String) {
+                    _state.update { it.copy(activeToolStatus = notice) }
+                }
+
+                override fun onFinished(t: TaskState) {
+                    val err = if (t.status == TaskState.Status.FAILED && t.error.isNotBlank()) t.error else null
+                    _state.update {
+                        it.copy(
+                            isRunning = false,
+                            isPaused = false,
+                            streamingText = "",
+                            streamingReasoning = "",
+                            activeToolStatus = "",
+                            lastError = err
+                        )
+                    }
+                }
+            }
+
+            val loop = AgentLoop(llm, toolExecutor, host, settings.agentConfig(), listener, cancel)
+            activeLoop = loop
+            try {
+                AikoCrashBreadcrumbs.add("agent: start conv=$convId")
+                loop.run(task, userMsg)
+            } catch (t: Throwable) {
+                _state.update {
+                    it.copy(
+                        isRunning = false,
+                        isPaused = false,
+                        streamingText = "",
+                        streamingReasoning = "",
+                        activeToolStatus = "",
+                        lastError = t.message ?: t.javaClass.simpleName
+                    )
+                }
+            } finally {
+                activeLoop = null
+                activeCancel = null
+                refreshAll()
+            }
+        }
+    }
+}

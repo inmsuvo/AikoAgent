@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +48,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.suvo.aiko.BuildConfig
+import com.suvo.aiko.agent.AikoEngine
+import com.suvo.aiko.core.llm.ProviderConfig
 import com.suvo.aiko.crash.AikoCrashActivity
 import com.suvo.aiko.crash.AikoCrashHandler
 import com.suvo.aiko.data.AikoPrefs
@@ -55,60 +58,7 @@ import com.suvo.aiko.data.ThemeMode
 import kotlinx.coroutines.launch
 
 @Composable
-fun AikoChatHubScreen(
-    onOpenControl: () -> Unit,
-    onOpenSettings: () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Text(
-            text = "Aiko",
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold
-        )
-        Text(
-            text = "Build ${BuildConfig.VERSION_NAME} • Step F01 Core Shell active",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = "Chat & Agent Harness (F02)",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    text = "Core shell, theme, navigation, DataStore preferences, and isolated :crash recovery are live. Confirm F01 on your phone to unlock F02 (Agent Loop + Streaming).",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(4.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = onOpenControl) { Text("Check Permissions") }
-                    OutlinedButton(onClick = onOpenSettings) { Text("Settings") }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun AikoControlHubScreen(
-    onRequestNotifications: () -> Unit
-) {
+fun AikoControlHubScreen(onRequestNotifications: () -> Unit) {
     val ctx = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var refreshTick by remember { mutableIntStateOf(0) }
@@ -129,7 +79,12 @@ fun AikoControlHubScreen(
     val overlayGranted = remember(refreshTick) { Settings.canDrawOverlays(ctx) }
     val shizukuInstalled = remember(refreshTick) {
         runCatching {
-            ctx.packageManager.getPackageInfo("moe.shizuku.privileged.api", 0)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                ctx.packageManager.getPackageInfo("moe.shizuku.privileged.api", PackageManager.PackageInfoFlags.of(0))
+            } else {
+                @Suppress("DEPRECATION")
+                ctx.packageManager.getPackageInfo("moe.shizuku.privileged.api", 0)
+            }
             true
         }.getOrDefault(false)
     }
@@ -147,7 +102,7 @@ fun AikoControlHubScreen(
             fontWeight = FontWeight.Bold
         )
         Text(
-            text = "Live status checked directly from Android system services.",
+            text = "Live status checked directly from Android system APIs.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -155,16 +110,14 @@ fun AikoControlHubScreen(
         StatusActionCard(
             title = "Notifications",
             status = if (notifGranted) "Granted" else "Not granted",
-            actionLabel = if (notifGranted) "App Settings" else "Grant",
-            onAction = {
-                if (notifGranted) openAppInfo(ctx) else onRequestNotifications()
-            }
+            actionLabel = if (notifGranted) "App Info" else "Allow",
+            onAction = { if (notifGranted) openAppInfo(ctx) else onRequestNotifications() }
         )
 
         StatusActionCard(
-            title = "Draw Over Other Apps (Overlay)",
+            title = "Overlay Permission",
             status = if (overlayGranted) "Granted" else "Not granted",
-            actionLabel = "Open Overlay Settings",
+            actionLabel = "Open Settings",
             onAction = {
                 val intent = Intent(
                     Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
@@ -176,13 +129,10 @@ fun AikoControlHubScreen(
         )
 
         StatusActionCard(
-            title = "Shizuku Package",
-            status = if (shizukuInstalled) "Installed (ready for F06 Virtual Display)" else "Not installed",
-            actionLabel = "Accessibility Settings",
-            onAction = {
-                runCatching { ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-                    .onFailure { Toast.makeText(ctx, "Cannot open accessibility settings", Toast.LENGTH_SHORT).show() }
-            }
+            title = "Shizuku App",
+            status = if (shizukuInstalled) "Installed" else "Not installed",
+            actionLabel = "Refresh",
+            onAction = { refreshTick++ }
         )
     }
 }
@@ -190,21 +140,18 @@ fun AikoControlHubScreen(
 @Composable
 fun AikoLabHubScreen() {
     val ctx = LocalContext.current
-    val mb = 1024L * 1024L
-    val freeMb = ctx.filesDir.usableSpace / mb
-    val totalMb = ctx.filesDir.totalSpace / mb
-    val crashFile = AikoCrashHandler.reportFile(ctx)
-    val hasCrashLog = crashFile.exists() && crashFile.length() > 0
+    val crashFile = remember { AikoCrashHandler.reportFile(ctx) }
+    var hasCrashReport by remember { mutableStateOf(crashFile.exists()) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Text(
-            text = "Lab & Runtime Info",
+            text = "Runtime Diagnostics",
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold
         )
@@ -217,41 +164,34 @@ fun AikoLabHubScreen() {
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                InfoRow("Package", BuildConfig.APPLICATION_ID)
+                InfoRow("Package", ctx.packageName)
                 InfoRow("Version", "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
-                InfoRow("Android", "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+                InfoRow("Android", "${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})")
                 InfoRow("Device", "${Build.MANUFACTURER} ${Build.MODEL}")
-                InfoRow("ABIs", Build.SUPPORTED_ABIS.joinToString(", "))
-                InfoRow("Storage", "$freeMb MB free / $totalMb MB total")
-                InfoRow("App Data", ctx.filesDir.absolutePath)
+                InfoRow("ABI", Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown")
+                InfoRow("Last Crash File", if (hasCrashReport) "Present" else "None")
             }
         }
 
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedButton(
+                onClick = {
+                    val intent = Intent(ctx, AikoCrashActivity::class.java)
+                    ctx.startActivity(intent)
+                },
+                enabled = hasCrashReport
             ) {
-                Text(
-                    text = "Last Crash Report",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    text = if (hasCrashLog) "A saved crash report is available." else "No crashes recorded yet.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (hasCrashLog) {
-                    Button(onClick = {
-                        ctx.startActivity(Intent(ctx, AikoCrashActivity::class.java))
-                    }) {
-                        Text("Open Crash Viewer")
-                    }
-                }
+                Text("Open Last Crash")
+            }
+            OutlinedButton(
+                onClick = {
+                    if (crashFile.exists()) crashFile.delete()
+                    hasCrashReport = crashFile.exists()
+                    Toast.makeText(ctx, "Crash log cleared", Toast.LENGTH_SHORT).show()
+                },
+                enabled = hasCrashReport
+            ) {
+                Text("Clear Log")
             }
         }
     }
@@ -259,50 +199,119 @@ fun AikoLabHubScreen() {
 
 @Composable
 fun AikoAutomateHubScreen() {
-    val modules = remember {
-        listOf(
-            "F01 Core Shell, Theme, Navigation & Crash Handler" to "ACTIVE (verify on phone)",
-            "F02 Autonomous Agent Harness" to "NEXT",
-            "F03 Room Branch Tree & SQLite FTS4 Memory" to "PENDING",
-            "F04 Cloud Providers & AndroidKeyStore Vault" to "PENDING",
-            "F05 On-Device Offline LLM (LiteRT-LM)" to "PENDING",
-            "F06 Virtual-First Shizuku Display Control" to "PENDING",
-            "F07 Multi-Display Accessibility & Screen Capture" to "PENDING",
-            "F08 In-App Linux, PTY Terminal & CLI Agents" to "PENDING"
-        )
-    }
+    val engine by AikoEngine.state.collectAsState()
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Tasks & Memory",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold
+            )
+            OutlinedButton(onClick = { AikoEngine.refreshAll() }) { Text("Refresh") }
+        }
+
         Text(
-            text = "Build Roadmap",
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold
+            text = "Recent Agent Runs (${engine.recentTasks.size})",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold
         )
-        Text(
-            text = "Each feature is ported and verified on your phone one at a time.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        modules.forEach { (name, state) ->
+        if (engine.recentTasks.isEmpty()) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
             ) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    Text(name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = state,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (state.startsWith("ACTIVE")) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                Text(
+                    text = "No agent runs recorded yet. Send a message in Chat to start.",
+                    modifier = Modifier.padding(14.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        } else {
+            engine.recentTasks.take(10).forEach { task ->
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                ) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = task.goal.ifBlank { "Untitled task" },
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Text(
+                            text = "${task.status.name} • ${task.llmTurns} turns • ${task.toolCalls} tool calls",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        if (task.error.isNotBlank()) {
+                            Text(
+                                text = task.error,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Text(
+            text = "Saved Memories (${engine.memories.size})",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold
+        )
+        if (engine.memories.isEmpty()) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+            ) {
+                Text(
+                    text = "No saved memories in SQLite yet.",
+                    modifier = Modifier.padding(14.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        } else {
+            engine.memories.forEach { mem ->
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text(
+                                text = "[${mem.category.name}] #${mem.id}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = mem.content,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                        TextButton(onClick = { AikoEngine.deleteMemory(mem.id) }) {
+                            Text("Delete")
+                        }
+                    }
                 }
             }
         }
@@ -316,7 +325,10 @@ fun AikoSettingsHubScreen(
 ) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
+    val engine by AikoEngine.state.collectAsState()
     var showLicenses by remember { mutableStateOf(false) }
+    var editingProvider by remember { mutableStateOf<ProviderConfig?>(null) }
+    var showProviderDialog by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -330,6 +342,75 @@ fun AikoSettingsHubScreen(
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold
         )
+
+        // LLM Providers card
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "LLM Providers (${engine.providers.size})",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Button(
+                        onClick = {
+                            editingProvider = null
+                            showProviderDialog = true
+                        }
+                    ) { Text("Add") }
+                }
+
+                if (engine.providers.isEmpty()) {
+                    Text(
+                        text = "No providers added yet. Add an OpenAI-compatible API endpoint to chat.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    engine.providers.forEach { p ->
+                        HorizontalDivider()
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = if (p.isDefault) "${p.name} (Default)" else p.name,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "${p.model} • ${p.baseUrl}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (!p.isDefault) {
+                                    TextButton(onClick = { AikoEngine.setDefaultProvider(p.id) }) {
+                                        Text("Use")
+                                    }
+                                }
+                                TextButton(
+                                    onClick = {
+                                        editingProvider = p
+                                        showProviderDialog = true
+                                    }
+                                ) { Text("Edit") }
+                                TextButton(onClick = { AikoEngine.deleteProvider(p.id) }) {
+                                    Text("Delete")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
 
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -394,11 +475,19 @@ fun AikoSettingsHubScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { showLicenses = true }) { Text("Licenses") }
                     Button(onClick = {
-                        throw RuntimeException("Aiko F01 intentional test crash")
+                        throw RuntimeException("Aiko intentional test crash")
                     }) { Text("Test Crash Screen") }
                 }
             }
         }
+    }
+
+    if (showProviderDialog) {
+        AikoProviderDialog(
+            initial = editingProvider,
+            onDismiss = { showProviderDialog = false },
+            onSaved = { showProviderDialog = false }
+        )
     }
 
     if (showLicenses) {
