@@ -8,4 +8,8 @@
     <string name="crash_share_failed">No app available to share the report</string>
     <string name="accessibility_summary">Read UI tree and perform gestures when you ask Aiko to control the screen</string>
     <string name="accessibility_description">Aiko reads on-screen elements and performs tap, swipe, type, and navigation actions only when triggered by your agent tools. Password fields are skipped.</string>
+    <string name="a11y_service_desc">Aiko screen automation accessibility service</string>
+    <string name="host_breeno_display_name">Voice Assistant (ColorOS)</string>
+    <string name="host_xiaoai_display_name">Voice Assistant (HyperOS)</string>
+    <string name="browser_open_full">Open full browser</string>
 </resources>

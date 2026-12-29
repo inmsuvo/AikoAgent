@@ -1,6 +1,8 @@
 package com.suvo.aiko.store
 
 import android.content.Context
+import com.suvo.aiko.BuildConfig
+import com.suvo.aiko.R
 
 enum class HostApp(val packageName: String, val displayNameRes: Int) {
     Breeno("com.heytap.speechassist", R.string.host_breeno_display_name),

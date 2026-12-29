@@ -1,4 +1,3 @@
-// githooks:ignore-file bare-catch 基础设施层：在此实现取消安全异常分发
 package com.suvo.aiko.codemode.internal
 
 import kotlinx.coroutines.CancellationException

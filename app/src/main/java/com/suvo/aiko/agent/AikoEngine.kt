@@ -148,7 +148,7 @@ object AikoEngine {
             conversationRepo = ConversationRepo(db)
             memoryStore = SqlMemoryStore(db)
             taskRepo = TaskRepo(db)
-            usageStore = UsageStore(db)
+            usageStore = UsageStore.get(appCtx)
             auditLog = AuditLog(db)
 
             workspace = Workspace(appCtx)
@@ -195,7 +195,7 @@ object AikoEngine {
 
             val sink = ToolEvent.Sink { ev ->
                 try {
-                    auditLog.record(ev)
+                    auditLog.onEvent(ev)
                 } catch (_: Throwable) {
                 }
             }
@@ -506,7 +506,7 @@ object AikoEngine {
     }
 
     fun stopRun() {
-        activeCancel?.cancel()
+        activeCancel?.cancel("Cancelled by user")
         approvalDeferred?.complete(Approver.Outcome.DENIED)
     }
 
@@ -577,7 +577,7 @@ object AikoEngine {
                     val compactor = ContextCompactor().apply {
                         triggerFraction = settings.contextTriggerFraction().toDouble()
                     }
-                    val fixedTokens = TokenEstimator.tokens(sysPrompt)
+                    val fixedTokens = TokenEstimator.estimate(sysPrompt)
                     val plan = compactor.plan(history, provider.contextWindowTokens, fixedTokens, false)
                     val kept = if (!plan.isEmpty()) {
                         val compacted = compactor.summarize(plan, summary, t.progressSummary(10), llm, cancel)

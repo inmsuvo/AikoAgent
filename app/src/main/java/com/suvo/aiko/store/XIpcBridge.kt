@@ -310,7 +310,7 @@ object XIpcBridge {
 
     private fun resolveSmallIcon(context: Context): Int {
         return context.applicationInfo.icon.takeIf { it != 0 }
-            ?: R.drawable.ic_dialog_info
+            ?: android.R.drawable.ic_dialog_info
     }
 
     private fun notificationId(title: String, content: String, uri: String?): Int {

@@ -9,6 +9,9 @@ import com.suvo.aiko.core.tools.ToolRegistry
 import com.suvo.aiko.core.tools.ToolResult
 import com.suvo.aiko.core.tools.ToolSpec
 import com.suvo.aiko.device.accessibility.AgentAccessibilityService
+import com.suvo.aiko.screen.DisplayNodeExtractor
+import com.suvo.aiko.screen.DisplayNodeTable
+import com.suvo.aiko.screen.TreeFormatter
 import com.suvo.aiko.device.accessibility.ScreenActions
 import com.suvo.aiko.device.accessibility.ScreenReader
 import com.suvo.aiko.device.shizuku.ShizukuManager
@@ -38,6 +41,7 @@ object AikoDeviceTools {
         registry.register(fileListTool(workspace))
         registry.register(listAppsTool(ctx))
         registry.register(openAppTool(ctx))
+        registry.register(semanticScreenTreeTool(ctx))
     }
 
     private fun screenReadTool(ctx: Context): Tool = object : Tool {
@@ -359,6 +363,44 @@ object AikoDeviceTools {
             launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             ctx.startActivity(launch)
             return ToolResult.ok("Opened $pkg")
+        }
+    }
+
+    private val semanticNodeTable = DisplayNodeTable()
+
+    private fun semanticScreenTreeTool(ctx: Context): Tool = object : Tool {
+        override fun spec(): ToolSpec = ToolSpec.builder("screen_tree_semantic")
+            .description("Extracts a pruned, token-compact semantic YAML accessibility tree of the current screen with indexed clickable node references.")
+            .schema("""{"type":"object","properties":{}}""")
+            .risk(RiskLevel.LOW)
+            .build()
+
+        override fun execute(inv: ToolInvocation): ToolResult {
+            val svc = AgentAccessibilityService.get()
+                ?: return ToolResult.fail("Accessibility service is not connected. Enable Aiko Accessibility in Settings.")
+            val root = svc.root()
+                ?: return ToolResult.fail("No active window root available right now.")
+            val dm = ctx.resources.displayMetrics
+            val version = semanticNodeTable.mintVersion()
+            val pkg = svc.foregroundPackage().orEmpty().ifBlank { "unknown" }
+            val extracted = DisplayNodeExtractor.extract(
+                root = root,
+                screenWidth = dm.widthPixels,
+                screenHeight = dm.heightPixels,
+                appPackage = pkg,
+                version = version
+            )
+            semanticNodeTable.remember(version, extracted.nodes)
+            val yaml = TreeFormatter.toYaml(
+                root = extracted.root,
+                screenWidth = dm.widthPixels,
+                screenHeight = dm.heightPixels,
+                appPackage = pkg,
+                version = version,
+                totalNodesCount = extracted.nodes.size,
+                depthExceeded = extracted.depthExceeded
+            )
+            return ToolResult.ok(yaml, J.obj("version", version, "nodeCount", extracted.nodes.size, "package", pkg))
         }
     }
 }

@@ -50,6 +50,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.suvo.aiko.BuildConfig
+import com.suvo.aiko.ui.components.AikoPetCard
 import com.suvo.aiko.agent.AikoEngine
 import com.suvo.aiko.core.llm.ProviderConfig
 import com.suvo.aiko.crash.AikoCrashActivity
@@ -100,6 +101,7 @@ fun AikoControlHubScreen(onRequestNotifications: () -> Unit) {
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold
         )
+        AikoPetCard(agentWorking = engine.isRunning)
         Text(
             text = "${engine.toolCount} agent tools active • Accessibility & Shizuku live bindings.",
             style = MaterialTheme.typography.bodyMedium,
