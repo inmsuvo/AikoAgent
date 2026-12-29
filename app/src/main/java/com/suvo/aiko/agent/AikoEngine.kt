@@ -54,6 +54,11 @@ import com.suvo.aiko.connectors.Connector
 import com.suvo.aiko.connectors.ConnectorRepo
 import com.suvo.aiko.connectors.EmailClient
 import com.suvo.aiko.shizuku.display.VirtualDisplayController
+import com.suvo.aiko.codemode.CodeModeExecuteOptions
+import com.suvo.aiko.codemode.CodeModeOutputItem
+import com.suvo.aiko.codemode.CodeModeResult
+import com.suvo.aiko.codemode.CodeModeSandbox
+import com.suvo.aiko.tools.AikoCodeModeTools
 import com.suvo.aiko.tools.AikoVoiceTools
 import com.suvo.aiko.voice.AudioPlayback
 import com.suvo.aiko.voice.SystemTtsEngine
@@ -120,6 +125,7 @@ object AikoEngine {
     private lateinit var workspace: Workspace
     private lateinit var connectorRepo: ConnectorRepo
     private lateinit var virtualDisplay: VirtualDisplayController
+    private lateinit var codeSandbox: CodeModeSandbox
     @Volatile private var vdReader: ImageReader? = null
 
     @Volatile private var initialized = false
@@ -160,6 +166,8 @@ object AikoEngine {
             AikoVoiceTools.registerAll(toolRegistry, appCtx, settings)
             connectorRepo = ConnectorRepo(settings.raw(), SecretStore.get())
             virtualDisplay = VirtualDisplayController.create(appCtx)
+            codeSandbox = CodeModeSandbox()
+            AikoCodeModeTools.registerAll(toolRegistry, codeSandbox)
             AikoAdvancedTools.registerAll(toolRegistry, appCtx, connectorRepo) { pkg ->
                 runBlocking { launchOnVirtualDisplaySync(pkg) }
             }
@@ -275,6 +283,22 @@ object AikoEngine {
                 )
             }
             refreshDeviceStatus()
+        }
+    }
+
+    suspend fun runJs(code: String): String = withContext(Dispatchers.IO) {
+        if (!initialized) return@withContext "Engine not initialized"
+        val res = codeSandbox.execute(code, CodeModeExecuteOptions(timeoutMs = 10_000L))
+        val logs = res.output.mapNotNull { (it as? CodeModeOutputItem.Text)?.text }.joinToString("\n")
+        when (res) {
+            is CodeModeResult.Success -> buildString {
+                if (logs.isNotBlank()) append(logs).append("\n")
+                append("=> ").append(res.value?.toString() ?: "undefined")
+            }.trim()
+            is CodeModeResult.Failure -> buildString {
+                if (logs.isNotBlank()) append(logs).append("\n")
+                append("Error (").append(res.error.kind.name).append("): ").append(res.error.message)
+            }.trim()
         }
     }
 

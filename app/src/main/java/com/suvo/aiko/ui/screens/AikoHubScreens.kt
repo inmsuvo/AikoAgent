@@ -209,6 +209,9 @@ fun AikoLabHubScreen() {
     var useShizuku by rememberSaveable { mutableStateOf(false) }
     var runningCmd by remember { mutableStateOf(false) }
     var shellOutput by rememberSaveable { mutableStateOf("") }
+    var jsCode by rememberSaveable { mutableStateOf("const nums = [1, 2, 3, 4]; nums.reduce((a, b) => a + b, 0)") }
+    var runningJs by remember { mutableStateOf(false) }
+    var jsOutput by rememberSaveable { mutableStateOf("") }
 
     Column(
         modifier = Modifier
@@ -280,6 +283,48 @@ fun AikoLabHubScreen() {
                 if (shellOutput.isNotBlank()) {
                     Text(
                         text = shellOutput.take(4000),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+            }
+        }
+
+        // QuickJS Code-Mode Sandbox Card (Zafiro CodeModeSandbox)
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("QuickJS Code-Mode Sandbox", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                OutlinedTextField(
+                    value = jsCode,
+                    onValueChange = { jsCode = it },
+                    label = { Text("JavaScript") },
+                    maxLines = 4,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        enabled = !runningJs && jsCode.isNotBlank(),
+                        onClick = {
+                            runningJs = true
+                            scope.launch {
+                                jsOutput = AikoEngine.runJs(jsCode.trim())
+                                runningJs = false
+                            }
+                        }
+                    ) { Text(if (runningJs) "Running..." else "Run JS") }
+                    if (jsOutput.isNotBlank()) {
+                        OutlinedButton(onClick = { jsOutput = "" }) { Text("Clear") }
+                    }
+                }
+                if (jsOutput.isNotBlank()) {
+                    Text(
+                        text = jsOutput.take(3000),
                         style = MaterialTheme.typography.bodySmall,
                         fontFamily = FontFamily.Monospace
                     )

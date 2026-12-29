@@ -14,8 +14,8 @@ android {
         minSdk = 26
         // targetSdk 28 allows executing in-app Linux/CLI binaries on Android 10+.
         targetSdk = 28
-        versionCode = 6
-        versionName = "1.0.0-3in1-v5"
+        versionCode = 7
+        versionName = "1.0.0-3in1-v6"
     }
 
     buildTypes {
@@ -40,6 +40,7 @@ android {
 
     kotlinOptions {
         jvmTarget = "17"
+        freeCompilerArgs += "-Xskip-metadata-version-check"
     }
 
     buildFeatures {
@@ -103,6 +104,7 @@ dependencies {
 
     implementation("com.sun.mail:android-mail:1.6.7")
     implementation("com.sun.mail:android-activation:1.6.7")
+    implementation("io.github.dokar3:quickjs-kt:1.1.3")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
