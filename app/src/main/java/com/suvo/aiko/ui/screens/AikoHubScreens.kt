@@ -142,6 +142,16 @@ fun AikoControlHubScreen(onRequestNotifications: () -> Unit) {
         )
 
         StatusActionCard(
+            title = "Shizuku Virtual Display",
+            status = engine.virtualDisplayStatus,
+            actionLabel = if (engine.virtualDisplayId > 0) "Stop" else "Start",
+            onAction = {
+                if (engine.virtualDisplayId > 0) AikoEngine.stopVirtualDisplay()
+                else AikoEngine.startVirtualDisplay()
+            }
+        )
+
+        StatusActionCard(
             title = "Notifications",
             status = if (notifGranted) "Granted" else "Not granted",
             actionLabel = if (notifGranted) "App Info" else "Allow",

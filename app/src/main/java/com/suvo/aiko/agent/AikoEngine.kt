@@ -48,6 +48,12 @@ import com.suvo.aiko.tools.AikoDeviceTools
 import com.suvo.aiko.core.audio.SpeakableText
 import com.suvo.aiko.tools.AikoNotesTools
 import com.suvo.aiko.tools.AikoAdvancedTools
+import android.graphics.ImageFormat
+import android.media.ImageReader
+import com.suvo.aiko.connectors.Connector
+import com.suvo.aiko.connectors.ConnectorRepo
+import com.suvo.aiko.connectors.EmailClient
+import com.suvo.aiko.shizuku.display.VirtualDisplayController
 import com.suvo.aiko.tools.AikoVoiceTools
 import com.suvo.aiko.voice.AudioPlayback
 import com.suvo.aiko.voice.SystemTtsEngine
@@ -81,6 +87,9 @@ data class AikoEngineState(
     val shizukuIdentity: String = "",
     val accessibilityConnected: Boolean = false,
     val workspaceFiles: List<String> = emptyList(),
+    val connectors: List<Connector> = emptyList(),
+    val virtualDisplayId: Int = -1,
+    val virtualDisplayStatus: String = "Stopped",
     val toolCount: Int = 0,
     val isRunning: Boolean = false,
     val isPaused: Boolean = false,
@@ -109,6 +118,9 @@ object AikoEngine {
     private lateinit var shizuku: ShizukuManager
     private lateinit var localShell: LocalShellBackend
     private lateinit var workspace: Workspace
+    private lateinit var connectorRepo: ConnectorRepo
+    private lateinit var virtualDisplay: VirtualDisplayController
+    @Volatile private var vdReader: ImageReader? = null
 
     @Volatile private var initialized = false
     @Volatile private var activeLoop: AgentLoop? = null
@@ -146,7 +158,11 @@ object AikoEngine {
             AikoDeviceTools.registerAll(toolRegistry, appCtx, shizuku, localShell, workspace)
             AikoNotesTools.registerAll(toolRegistry)
             AikoVoiceTools.registerAll(toolRegistry, appCtx, settings)
-            AikoAdvancedTools.registerAll(toolRegistry, appCtx)
+            connectorRepo = ConnectorRepo(settings.raw(), SecretStore.get())
+            virtualDisplay = VirtualDisplayController.create(appCtx)
+            AikoAdvancedTools.registerAll(toolRegistry, appCtx, connectorRepo) { pkg ->
+                runBlocking { launchOnVirtualDisplaySync(pkg) }
+            }
 
             approvalPolicy = ApprovalPolicy()
             settings.applyTo(approvalPolicy)
@@ -244,6 +260,7 @@ object AikoEngine {
             }
             val tasks = taskRepo.recent(25)
             val mems = memoryStore.all(null, 50)
+            val conns = connectorRepo.list()
             _state.update {
                 it.copy(
                     providers = providers,
@@ -253,10 +270,88 @@ object AikoEngine {
                     messages = msgs,
                     recentTasks = tasks,
                     memories = mems,
+                    connectors = conns,
                     toolCount = toolRegistry.all().size
                 )
             }
             refreshDeviceStatus()
+        }
+    }
+
+    fun startVirtualDisplay() {
+        if (!initialized) return
+        scope.launch {
+            _state.update { it.copy(virtualDisplayStatus = "Preparing Shizuku VirtualDisplay...") }
+            val prep = virtualDisplay.prepare()
+            if (prep.toString() != "Ready" && !prep.javaClass.simpleName.equals("Ready", ignoreCase = true)) {
+                _state.update { it.copy(virtualDisplayStatus = "Prepare: ${prep.javaClass.simpleName}") }
+                return@launch
+            }
+            val reader = ImageReader.newInstance(720, 1280, ImageFormat.YUV_420_888, 2)
+            vdReader?.close()
+            vdReader = reader
+            val id = virtualDisplay.create(reader.surface, 720, 1280, 320)
+            if (id > 0) {
+                _state.update { it.copy(virtualDisplayId = id, virtualDisplayStatus = "Running (displayId=$id)") }
+            } else {
+                reader.close()
+                vdReader = null
+                _state.update { it.copy(virtualDisplayId = -1, virtualDisplayStatus = "Failed to create display") }
+            }
+        }
+    }
+
+    fun stopVirtualDisplay() {
+        if (!initialized) return
+        scope.launch {
+            val id = _state.value.virtualDisplayId
+            if (id > 0) virtualDisplay.release(id)
+            vdReader?.close()
+            vdReader = null
+            _state.update { it.copy(virtualDisplayId = -1, virtualDisplayStatus = "Stopped") }
+        }
+    }
+
+    suspend fun launchOnVirtualDisplaySync(pkg: String): String {
+        val id = _state.value.virtualDisplayId
+        if (id <= 0) return "VirtualDisplay is not running. Start it in Control hub first."
+        val res = virtualDisplay.startApp(id, pkg)
+        return "OK: $pkg -> ${res.javaClass.simpleName} (displayId=$id)"
+    }
+
+    fun saveEmailConnector(name: String, imapHost: String, smtpHost: String, username: String, password: String) {
+        if (!initialized) return
+        scope.launch {
+            val c = Connector().apply {
+                this.id = "email_${System.currentTimeMillis()}"
+                this.type = Connector.EMAIL
+                this.service = "email"
+                this.name = name.trim().ifEmpty { username.trim() }
+                this.account = username.trim()
+                this.imapHost = imapHost.trim()
+                this.smtpHost = smtpHost.trim()
+                this.username = username.trim()
+                this.password = password
+                this.createdAt = System.currentTimeMillis()
+            }
+            connectorRepo.save(c)
+            refreshAll()
+        }
+    }
+
+    fun deleteConnector(id: String) {
+        if (!initialized) return
+        scope.launch {
+            connectorRepo.delete(id)
+            refreshAll()
+        }
+    }
+
+    suspend fun testEmailConnector(c: Connector): Result<String> = withContext(Dispatchers.IO) {
+        try {
+            Result.success(EmailClient(c).test())
+        } catch (t: Throwable) {
+            Result.failure(t)
         }
     }
 
