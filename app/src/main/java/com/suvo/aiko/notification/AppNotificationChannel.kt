@@ -2,6 +2,7 @@ package com.suvo.aiko.notification
 
 import android.app.NotificationManager
 import androidx.annotation.StringRes
+import com.suvo.aiko.R
 
 enum class AppNotificationChannel(
     val id: String,

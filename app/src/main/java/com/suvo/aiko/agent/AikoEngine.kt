@@ -419,15 +419,7 @@ object AikoEngine {
         val ver = table.mintVersion()
         val pkg = svc.foregroundPackage().orEmpty().ifBlank { "unknown" }
         val extracted = DisplayNodeExtractor.extract(root, dm.widthPixels, dm.heightPixels, pkg, ver)
-        return TreeFormatter.toYaml(
-            root = extracted.root,
-            screenWidth = dm.widthPixels,
-            screenHeight = dm.heightPixels,
-            appPackage = pkg,
-            version = ver,
-            totalNodesCount = extracted.nodes.size,
-            depthExceeded = extracted.depthExceeded
-        )
+        return extracted.yaml
     }
 
 

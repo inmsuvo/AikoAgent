@@ -392,17 +392,8 @@ object AikoDeviceTools {
                 appPackage = pkg,
                 version = version
             )
-            semanticNodeTable.remember(version, extracted.nodes)
-            val yaml = TreeFormatter.toYaml(
-                root = extracted.root,
-                screenWidth = dm.widthPixels,
-                screenHeight = dm.heightPixels,
-                appPackage = pkg,
-                version = version,
-                totalNodesCount = extracted.nodes.size,
-                depthExceeded = extracted.depthExceeded
-            )
-            return ToolResult.ok(yaml, J.obj("version", version, "nodeCount", extracted.nodes.size, "package", pkg))
+            semanticNodeTable.remember(version, extracted.flatNodes)
+            return ToolResult.ok(extracted.yaml, J.obj("version", version, "nodeCount", extracted.flatNodes.size, "package", pkg))
         }
     }
 
@@ -431,8 +422,7 @@ object AikoDeviceTools {
                 val applied = EditEngine.apply(original, listOf(EditEngine.Edit(oldText, newText)), rel)
                 file.writeText(applied.newContent, Charsets.UTF_8)
                 val diff = EditEngine.displayDiff(applied)
-                ToolResult.ok("Edited $rel:
-$diff", J.obj("path", rel, "replacements", applied.replacements.size))
+                ToolResult.ok("Edited $rel:\n$diff", J.obj("path", rel, "replacements", applied.replacements.size))
             } catch (e: EditEngine.EditFailure) {
                 ToolResult.fail("${e.code}: ${e.message}")
             } catch (t: Throwable) {

@@ -131,13 +131,13 @@ class TeamsDb(context: Context, file: File) : SQLiteOpenHelper(context, file.abs
         nativeChatId = c.str("nativeChatId"), place = c.str("place"), chatId = c.strOrNull("chatId"), taskId = c.strOrNull("taskId"),
         title = c.str("title"), listed = c.int("listed") == 1, setupHash = c.str("setupHash"), contextTokens = c.long("contextTokens"),
         lastLifeSeq = c.long("lastLifeSeq"), freshFrom = c.strOrNull("freshFrom"), freshCount = c.int("freshCount"), lastLineSeq = c.long("lastLineSeq"),
-        dmChoice = c.strOrNull("dmModel")?.let { ai.aiko.data.teams.ModelChoice(it, c.strOrNull("dmEffort").orEmpty()) },
+        dmChoice = c.strOrNull("dmModel")?.let { com.suvo.aiko.teams.ModelChoice(it, c.strOrNull("dmEffort").orEmpty()) },
         archived = c.int("archived") == 1, createdAt = c.long("createdAt"), lastTurnAt = c.long("lastTurnAt")
     )
 
     // ------------------------------------------------------------------ chats and lines (docs/teams/03-conversations.md)
 
-    fun putChat(c: ai.aiko.data.teams.TeamChat) {
+    fun putChat(c: com.suvo.aiko.teams.TeamChat) {
         writableDatabase.insertWithOnConflict("chats", null, ContentValues().apply {
             put("id", c.id); put("kind", c.kind); put("title", c.title); put("memberIds", c.memberIds.joinToString(","))
             put("hostId", c.hostId); put("teamId", c.teamId); put("mutedUntil", c.mutedUntil); put("notifyMode", c.notifyMode)
@@ -146,7 +146,7 @@ class TeamsDb(context: Context, file: File) : SQLiteOpenHelper(context, file.abs
         }, SQLiteDatabase.CONFLICT_REPLACE)
     }
 
-    fun chats(): List<ai.aiko.data.teams.TeamChat> =
+    fun chats(): List<com.suvo.aiko.teams.TeamChat> =
         readableDatabase.query("chats", null, null, null, null, null, "updatedAt DESC").use { c -> generateSequence { if (c.moveToNext()) chatOf(c) else null }.toList() }
 
     /** Fetch a consistent list and badge counts in one cursor. The correlated
@@ -170,7 +170,7 @@ class TeamsDb(context: Context, file: File) : SQLiteOpenHelper(context, file.abs
         return TeamChatList(chats, unread)
     }
 
-    fun chat(id: String): ai.aiko.data.teams.TeamChat? =
+    fun chat(id: String): com.suvo.aiko.teams.TeamChat? =
         readableDatabase.query("chats", null, "id = ?", arrayOf(id), null, null, null).use { c -> if (c.moveToNext()) chatOf(c) else null }
 
     fun deleteChat(id: String) {
@@ -178,7 +178,7 @@ class TeamsDb(context: Context, file: File) : SQLiteOpenHelper(context, file.abs
         writableDatabase.delete("chats", "id = ?", arrayOf(id))
     }
 
-    private fun chatOf(c: Cursor) = ai.aiko.data.teams.TeamChat(
+    private fun chatOf(c: Cursor) = com.suvo.aiko.teams.TeamChat(
         id = c.str("id"), kind = c.str("kind"), title = c.str("title"),
         memberIds = c.str("memberIds").split(',').filter { it.isNotBlank() }, hostId = c.strOrNull("hostId"), teamId = c.strOrNull("teamId"),
         mutedUntil = c.long("mutedUntil"), notifyMode = c.strOrNull("notifyMode") ?: "default", lastReadSeq = c.long("lastReadSeq"),
@@ -187,7 +187,7 @@ class TeamsDb(context: Context, file: File) : SQLiteOpenHelper(context, file.abs
     )
 
     /** Appends a line; returns its seq. */
-    fun addLine(l: ai.aiko.data.teams.ChatLine): Long = writableDatabase.insert("lines", null, ContentValues().apply {
+    fun addLine(l: com.suvo.aiko.teams.ChatLine): Long = writableDatabase.insert("lines", null, ContentValues().apply {
         put("chatId", l.chatId); put("speaker", l.speaker); put("text", l.text); l.replyTo?.let { put("replyTo", it) }
         put("mentions", l.mentions.joinToString(",")); put("digest", l.digest); put("taskRef", l.taskRef); put("reactions", l.reactions)
         put("workSession", l.workSession); put("workMs", l.workMs)
@@ -195,7 +195,7 @@ class TeamsDb(context: Context, file: File) : SQLiteOpenHelper(context, file.abs
     })
 
     /** Lines of [chatId] after [afterSeq], oldest first (at most [limit] of the newest). */
-    fun lines(chatId: String, afterSeq: Long = 0, limit: Int = 500, beforeSeq: Long = Long.MAX_VALUE): List<ai.aiko.data.teams.ChatLine> =
+    fun lines(chatId: String, afterSeq: Long = 0, limit: Int = 500, beforeSeq: Long = Long.MAX_VALUE): List<com.suvo.aiko.teams.ChatLine> =
         readableDatabase.rawQuery("SELECT * FROM lines WHERE chatId = ? AND seq > ? AND seq < ? ORDER BY seq DESC LIMIT ?",
             arrayOf(chatId, afterSeq.toString(), beforeSeq.toString(), limit.toString())).use { c -> generateSequence { if (c.moveToNext()) lineOf(c) else null }.toList() }.reversed()
 
@@ -212,7 +212,7 @@ class TeamsDb(context: Context, file: File) : SQLiteOpenHelper(context, file.abs
         readableDatabase.rawQuery("SELECT COUNT(*) FROM lines WHERE chatId = ? AND seq > ? AND level >= 1 AND speaker != 'user'",
             arrayOf(chatId, afterSeq.toString())).use { c -> if (c.moveToNext()) c.getInt(0) else 0 }
 
-    private fun lineOf(c: Cursor) = ai.aiko.data.teams.ChatLine(
+    private fun lineOf(c: Cursor) = com.suvo.aiko.teams.ChatLine(
         seq = c.long("seq"), chatId = c.str("chatId"), speaker = c.str("speaker"), text = c.str("text"),
         replyTo = c.getColumnIndexOrThrow("replyTo").let { i -> if (c.isNull(i)) null else c.getLong(i) },
         mentions = (c.strOrNull("mentions") ?: "").split(',').filter { it.isNotBlank() }, digest = c.strOrNull("digest"),
@@ -221,7 +221,7 @@ class TeamsDb(context: Context, file: File) : SQLiteOpenHelper(context, file.abs
         round = c.getColumnIndexOrThrow("round").let { i -> if (c.isNull(i)) null else c.getLong(i) }, createdAt = c.long("createdAt")
     )
 
-    fun line(seq: Long): ai.aiko.data.teams.ChatLine? =
+    fun line(seq: Long): com.suvo.aiko.teams.ChatLine? =
         readableDatabase.rawQuery("SELECT * FROM lines WHERE seq = ?", arrayOf(seq.toString())).use { c -> if (c.moveToNext()) lineOf(c) else null }
 
     /** The user's reaction on a line: "up", "down" or null. */
@@ -236,7 +236,7 @@ class TeamsDb(context: Context, file: File) : SQLiteOpenHelper(context, file.abs
 
     // ------------------------------------------------------------------ tasks (docs/teams/04-tasks.md)
 
-    fun putTask(t: ai.aiko.data.teams.TeamTask) {
+    fun putTask(t: com.suvo.aiko.teams.TeamTask) {
         writableDatabase.insertWithOnConflict("tasks", null, ContentValues().apply {
             put("id", t.id); put("num", t.num); put("title", t.title); put("brief", t.brief); put("doneWhen", t.doneWhen)
             put("owner", t.owner); put("team", t.team); put("requester", t.requester); put("requesterSession", t.requesterSession)
@@ -250,20 +250,20 @@ class TeamsDb(context: Context, file: File) : SQLiteOpenHelper(context, file.abs
         }, SQLiteDatabase.CONFLICT_REPLACE)
     }
 
-    fun task(id: String): ai.aiko.data.teams.TeamTask? =
+    fun task(id: String): com.suvo.aiko.teams.TeamTask? =
         readableDatabase.query("tasks", null, "id = ?", arrayOf(id), null, null, null).use { c -> if (c.moveToNext()) taskOf(c) else null }
 
-    fun taskByNum(num: Int): ai.aiko.data.teams.TeamTask? =
+    fun taskByNum(num: Int): com.suvo.aiko.teams.TeamTask? =
         readableDatabase.query("tasks", null, "num = ?", arrayOf(num.toString()), null, null, null).use { c -> if (c.moveToNext()) taskOf(c) else null }
 
-    fun tasks(where: String? = null, args: Array<String>? = null, limit: Int = 500): List<ai.aiko.data.teams.TeamTask> =
+    fun tasks(where: String? = null, args: Array<String>? = null, limit: Int = 500): List<com.suvo.aiko.teams.TeamTask> =
         readableDatabase.query("tasks", null, where, args, null, null, "updatedAt DESC", limit.toString()).use { c ->
             generateSequence { if (c.moveToNext()) taskOf(c) else null }.toList()
         }
 
     fun nextTaskNum(): Int = readableDatabase.rawQuery("SELECT MAX(num) FROM tasks", null).use { c -> if (c.moveToNext()) c.getInt(0) + 1 else 1 }
 
-    private fun taskOf(c: Cursor) = ai.aiko.data.teams.TeamTask(
+    private fun taskOf(c: Cursor) = com.suvo.aiko.teams.TeamTask(
         id = c.str("id"), num = c.int("num"), title = c.str("title"), brief = c.str("brief"), doneWhen = c.strOrNull("doneWhen"),
         owner = c.str("owner"), team = c.strOrNull("team"), requester = c.str("requester"), requesterSession = c.strOrNull("requesterSession"),
         cardChat = c.strOrNull("cardChat"), cardSeq = c.getColumnIndexOrThrow("cardSeq").let { i -> if (c.isNull(i)) null else c.getLong(i) },
@@ -323,7 +323,7 @@ class TeamsDb(context: Context, file: File) : SQLiteOpenHelper(context, file.abs
 
     // ------------------------------------------------------------------ letters (docs/teams/02-runtime.md § Letters)
 
-    fun addLetter(l: ai.aiko.data.teams.Letter) {
+    fun addLetter(l: com.suvo.aiko.teams.Letter) {
         writableDatabase.insertWithOnConflict("letters", null, ContentValues().apply {
             put("id", l.id); put("toMember", l.to); put("kind", l.kind); put("chatId", l.chatId); put("taskId", l.taskId)
             put("fromWho", l.from); put("text", l.text); put("refs", l.replyToSession); put("priority", l.priority); put("rootId", l.rootId)
@@ -332,10 +332,10 @@ class TeamsDb(context: Context, file: File) : SQLiteOpenHelper(context, file.abs
     }
 
     /** Letters not delivered yet, oldest first. */
-    fun pendingLetters(): List<ai.aiko.data.teams.Letter> =
+    fun pendingLetters(): List<com.suvo.aiko.teams.Letter> =
         readableDatabase.query("letters", null, "deliveredAt IS NULL", null, null, null, "createdAt ASC").use { c ->
             generateSequence {
-                if (!c.moveToNext()) null else ai.aiko.data.teams.Letter(
+                if (!c.moveToNext()) null else com.suvo.aiko.teams.Letter(
                     id = c.str("id"), to = c.str("toMember"), kind = c.str("kind"), chatId = c.strOrNull("chatId"), taskId = c.strOrNull("taskId"),
                     from = c.str("fromWho"), text = c.str("text"), replyToSession = c.strOrNull("refs"), priority = c.int("priority"),
                     rootId = c.strOrNull("rootId"), createdAt = c.long("createdAt")
@@ -400,7 +400,7 @@ class TeamsDb(context: Context, file: File) : SQLiteOpenHelper(context, file.abs
 
     // ------------------------------------------------------------------ routines (docs/teams/04-tasks.md § Recurring)
 
-    fun putRoutine(r: ai.aiko.data.teams.Routine) {
+    fun putRoutine(r: com.suvo.aiko.teams.Routine) {
         writableDatabase.insertWithOnConflict("routines", null, ContentValues().apply {
             put("id", r.id); put("memberId", r.memberId); put("title", r.title); put("schedule", r.schedule); put("instructions", r.instructions)
             put("postTo", r.postTo); put("notify", if (r.notify) 1 else 0); put("alsoAtNight", if (r.alsoAtNight) 1 else 0)
@@ -409,17 +409,17 @@ class TeamsDb(context: Context, file: File) : SQLiteOpenHelper(context, file.abs
         }, SQLiteDatabase.CONFLICT_REPLACE)
     }
 
-    fun routines(): List<ai.aiko.data.teams.Routine> =
+    fun routines(): List<com.suvo.aiko.teams.Routine> =
         readableDatabase.query("routines", null, null, null, null, null, "createdAt ASC").use { c -> generateSequence { if (c.moveToNext()) routineOf(c) else null }.toList() }
 
-    fun routine(id: String): ai.aiko.data.teams.Routine? =
+    fun routine(id: String): com.suvo.aiko.teams.Routine? =
         readableDatabase.query("routines", null, "id = ?", arrayOf(id), null, null, null).use { c -> if (c.moveToNext()) routineOf(c) else null }
 
     fun deleteRoutine(id: String) {
         writableDatabase.delete("routines", "id = ?", arrayOf(id))
     }
 
-    private fun routineOf(c: Cursor) = ai.aiko.data.teams.Routine(
+    private fun routineOf(c: Cursor) = com.suvo.aiko.teams.Routine(
         id = c.str("id"), memberId = c.str("memberId"), title = c.strOrNull("title") ?: "", schedule = c.str("schedule"),
         instructions = c.str("instructions"), postTo = c.strOrNull("postTo"), notify = c.int("notify") == 1, alsoAtNight = c.int("alsoAtNight") == 1,
         paused = c.int("paused") == 1, lastRunAt = c.long("lastRunAt"), nextRunAt = c.long("nextRunAt"), stats = c.strOrNull("stats") ?: "{}",

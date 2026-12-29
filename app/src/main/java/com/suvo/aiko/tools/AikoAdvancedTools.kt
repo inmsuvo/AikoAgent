@@ -152,7 +152,7 @@ object AikoAdvancedTools {
                 connectors.list().firstOrNull { it.type == Connector.EMAIL }
             } ?: return ToolResult.fail("No email connector configured in Settings.")
             val res = EmailClient(conn).send(
-                inv.str("to"), "", "", inv.str("subject"), inv.str("body"), false, null
+                inv.str("to"), "", "", inv.str("subject"), inv.str("body"), false, null, null, -1L
             )
             return ToolResult.ok(res)
         }

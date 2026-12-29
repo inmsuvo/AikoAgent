@@ -12,4 +12,6 @@
     <string name="host_breeno_display_name">Voice Assistant (ColorOS)</string>
     <string name="host_xiaoai_display_name">Voice Assistant (HyperOS)</string>
     <string name="browser_open_full">Open full browser</string>
+    <string name="notification_channel_alerts">Aiko Alerts</string>
+    <string name="notification_channel_resident">Aiko Background Service</string>
 </resources>
