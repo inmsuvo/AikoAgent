@@ -15,7 +15,7 @@ import java.util.concurrent.TimeUnit;
  * Runs commands with the device's /system/bin/sh as this app's own Linux user. That user cannot
  * read other apps' data and has no root; the working directory is the private workspace. Android's
  * toybox provides common utilities (ls, cat, grep, sed...). No package manager or compilers exist
- * here — those come from Termux.
+ * here — those come from Aiko's in-app Linux runtime.
  */
 public final class LocalShellBackend implements ShellBackend {
 

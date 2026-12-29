@@ -18,7 +18,7 @@ public final class TerminalFeed {
         public final long id;
         public final long startedAt;
         public final String source;   // tool name, e.g. "shell", "execute_python"
-        public final String backend;  // local | termux | shizuku | ssh:host
+        public final String backend;  // local | linux | shizuku | ssh:host
         public final String command;
         public volatile String output = "";
         public volatile int exitCode = Integer.MIN_VALUE;

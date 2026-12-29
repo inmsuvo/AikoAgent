@@ -22,7 +22,7 @@ public final class FollowThrough {
             + "if something must finish first, call wait (seconds) and then check again; "
             + "continue until the task is done. If you are truly blocked, say exactly what blocks you and what the user can do — "
             + "do not just say you are working on it. Before saying something is impossible, check the device "
-            + "(e.g. shell: which <tool>, pkg install -y <package> in Termux) and the installed skills. "
+            + "(e.g. shell: which <tool>, pkg install -y <package> in Aiko's in-app Linux shell) and the installed skills. "
             + "If your reply was in fact a complete answer, an offer or a question for the user (no action is needed), do NOT "
             + "run any tool because of this note: just repeat your final answer briefly.";
 
@@ -57,7 +57,7 @@ public final class FollowThrough {
 
     private static final Pattern REFUSAL = Pattern.compile(
             "(\\bi (can ?not|can't|am unable to|am not able to) (run|execute|install|build|compile|access|open|download|control|"
-                    + "create (an? )?(app|apk|file|folder|project)|make (an? )?(app|apk)|use (the )?(terminal|shell|termux|phone|device))\\b"
+                    + "create (an? )?(app|apk|file|folder|project)|make (an? )?(app|apk)|use (the )?(terminal|shell|linux|phone|device))\\b"
                     + "|\\bi (don't|do not) have (the )?(ability|tools|access|environment|a (terminal|shell|computer|device))\\b"
                     + "|\\b(my|this) environment (does not|doesn't) (include|have|support)\\b|\\bnot possible (for me|here)\\b"
                     + "|\\bi'?m (unable|not able) to (run|execute|install|build|compile|access|open|download|control)\\b"

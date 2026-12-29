@@ -32,8 +32,8 @@ public final class Attachments {
     public static String workspaceFile(String name, String workspacePath, long bytes, String mime) {
         return NOTE + " File \"" + clean(name) + "\" (" + size(bytes) + (mime == null || mime.isEmpty() ? "" : ", " + mime)
                 + ") is saved in YOUR app workspace at path \"" + workspacePath + "\". Look at it with the shell "
-                + "(backend=local starts in the workspace), e.g. ls -la / head / sed -n on " + workspacePath + ". Termux cannot "
-                + "see the workspace: copy it there with file_transfer (to termux:<folder>/...).";
+                + "(backend=local starts in the workspace), e.g. ls -la / head / sed -n on " + workspacePath + ". In-app shell tools can read "
+                + "the workspace directly without copying to any external app.";
     }
 
     /** A folder the user granted access to (Storage Access Framework). */
@@ -42,8 +42,8 @@ public final class Attachments {
         return NOTE + " Folder \"" + clean(grantName) + "\" is shared with you as \"" + p + "\". The shell cannot open it "
                 + "directly: copy what you need into the workspace with file_transfer (from=" + p + "<file>), work on it with "
                 + "the shell, and copy results back the same way."
-                + (devicePath == null ? "" : " On the phone it is " + devicePath + " — Termux can use that path only if it "
-                + "has storage access (termux-setup-storage).");
+                + (devicePath == null ? "" : " On the phone it is " + devicePath + " — External paths are accessible only if storage "
+                + "permission is granted.");
     }
 
     /** Text content placed directly in the message. */

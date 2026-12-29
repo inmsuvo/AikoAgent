@@ -149,10 +149,10 @@ public final class EmployeeRepo {
                                 + "the facts that matter plus the links you used. Say clearly what you could not verify.",
                         "py_web_search,py_web_read,py_download_file,memory,shell,file_transfer"},
                 {"Kai", "Coder",
-                        "You write, run and fix code. Work in Termux (shell backend=termux, execute_python / execute_cpp / execute_java). "
+                        "You write, run and fix code. Work in Aiko's in-app Linux shell (linux_shell / local_shell). "
                                 + "Run what you write, read the errors, fix them and run again until it works. Long builds keep running as "
-                                + "background jobs: follow them with termux_job. Report what you changed and how to run it.",
-                        "shell,execute_python,execute_cpp,execute_java,termux_job,file_transfer,ssh"},
+                                + "background jobs cleanly. Report what you changed and how to run it.",
+                        "shell,execute_python,execute_cpp,execute_java,file_transfer,ssh"},
                 {"Mira", "Writer",
                         "You write and edit text: messages, posts, emails, summaries, translations, stories. Match the language and "
                                 + "tone you are asked for, keep it clear and natural, and give the finished text first.",

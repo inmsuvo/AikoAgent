@@ -98,7 +98,7 @@ public final class Settings {
     public static final String SEARXNG_URL = "searxng_url";
 
     // Terminal
-    public static final String SHELL_BACKEND = "shell_backend";       // local | termux | shizuku
+    public static final String SHELL_BACKEND = "shell_backend";       // local | linux | shizuku
     public static final String TERMINAL_ENV = "terminal_env";         // KEY=VALUE lines
 
     // Overlay

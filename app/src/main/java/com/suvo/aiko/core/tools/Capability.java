@@ -15,7 +15,7 @@ public enum Capability {
     WORKSPACE_FILES,
     EXTERNAL_FILES,
     SHIZUKU,
-    TERMUX,
+    IN_APP_LINUX,
     LOCAL_SHELL,
     INSTALL_PACKAGES,
     APP_LIST

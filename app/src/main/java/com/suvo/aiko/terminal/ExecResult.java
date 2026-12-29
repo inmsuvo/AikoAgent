@@ -16,8 +16,8 @@ public final class ExecResult {
     /** Backend-level failure (backend unavailable, permission missing...), empty when the command ran. */
     public final String error;
     /**
-     * Termux only: the command was still running when the wait ended and goes on in the
-     * background as this job (see the termux_job tool). Empty otherwise.
+     * Background jobs only: the command was still running when the wait ended and goes on in the
+     * background as this job (when running asynchronously). Empty otherwise.
      */
     public String jobId = "";
 

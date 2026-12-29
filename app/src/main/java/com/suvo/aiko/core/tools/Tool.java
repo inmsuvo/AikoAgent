@@ -8,7 +8,7 @@ public interface Tool {
     ToolSpec spec();
 
     /**
-     * Runtime availability beyond Android permissions (e.g. "Python not installed in Termux").
+     * Runtime availability beyond Android permissions (e.g. "Python not installed in Aiko in-app Linux").
      * Returns null when available, or a reason when not. Unavailable tools are not offered to the model.
      */
     default String unavailableReason() {
