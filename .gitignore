@@ -1,0 +1,13 @@
+.gradle/
+build/
+app/build/
+local.properties
+*.iml
+.idea/
+*.jks
+*.keystore
+*.p12
+.env
+artifacts/
+user_uploaded_files/
+skills/
