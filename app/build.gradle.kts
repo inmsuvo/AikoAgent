@@ -7,7 +7,7 @@ plugins {
 
 android {
     namespace = "com.suvo.aiko"
-    compileSdk = 37
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "com.suvo.aiko"
@@ -104,7 +104,7 @@ dependencies {
 
     implementation("com.sun.mail:android-mail:1.6.7")
     implementation("com.sun.mail:android-activation:1.6.7")
-    implementation("io.github.dokar3:quickjs-kt:1.1.3")
+    implementation("io.github.dokar3:quickjs-kt:1.0.19")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
