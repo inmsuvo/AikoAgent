@@ -47,6 +47,7 @@ import com.suvo.aiko.notes.NotesRepository
 import com.suvo.aiko.tools.AikoDeviceTools
 import com.suvo.aiko.core.audio.SpeakableText
 import com.suvo.aiko.tools.AikoNotesTools
+import com.suvo.aiko.tools.AikoAdvancedTools
 import com.suvo.aiko.tools.AikoVoiceTools
 import com.suvo.aiko.voice.AudioPlayback
 import com.suvo.aiko.voice.SystemTtsEngine
@@ -145,6 +146,7 @@ object AikoEngine {
             AikoDeviceTools.registerAll(toolRegistry, appCtx, shizuku, localShell, workspace)
             AikoNotesTools.registerAll(toolRegistry)
             AikoVoiceTools.registerAll(toolRegistry, appCtx, settings)
+            AikoAdvancedTools.registerAll(toolRegistry, appCtx)
 
             approvalPolicy = ApprovalPolicy()
             settings.applyTo(approvalPolicy)
