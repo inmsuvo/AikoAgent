@@ -290,7 +290,7 @@ fun AikoLabHubScreen() {
             }
         }
 
-        // QuickJS Code-Mode Sandbox Card (Zafiro CodeModeSandbox)
+        // QuickJS Code-Mode Sandbox Card
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
