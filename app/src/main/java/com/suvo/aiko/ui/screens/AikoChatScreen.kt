@@ -453,6 +453,15 @@ private fun ChatMessageBubble(msg: ChatMessage) {
                     color = MaterialTheme.colorScheme.primary
                 )
             }
+
+            if (!isUser && !isTool && body.isNotBlank()) {
+                TextButton(
+                    onClick = { AikoEngine.speakMessage(body) },
+                    contentPadding = PaddingValues(0.dp)
+                ) {
+                    Text("Speak")
+                }
+            }
         }
     }
 }

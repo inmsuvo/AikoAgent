@@ -45,7 +45,11 @@ import com.suvo.aiko.terminal.LocalShellBackend
 import com.suvo.aiko.tools.AikoBuiltinTools
 import com.suvo.aiko.notes.NotesRepository
 import com.suvo.aiko.tools.AikoDeviceTools
+import com.suvo.aiko.core.audio.SpeakableText
 import com.suvo.aiko.tools.AikoNotesTools
+import com.suvo.aiko.tools.AikoVoiceTools
+import com.suvo.aiko.voice.AudioPlayback
+import com.suvo.aiko.voice.SystemTtsEngine
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -140,6 +144,7 @@ object AikoEngine {
             NotesRepository.init(appCtx)
             AikoDeviceTools.registerAll(toolRegistry, appCtx, shizuku, localShell, workspace)
             AikoNotesTools.registerAll(toolRegistry)
+            AikoVoiceTools.registerAll(toolRegistry, appCtx, settings)
 
             approvalPolicy = ApprovalPolicy()
             settings.applyTo(approvalPolicy)
@@ -250,6 +255,22 @@ object AikoEngine {
                 )
             }
             refreshDeviceStatus()
+        }
+    }
+
+    fun speakMessage(rawText: String) {
+        if (!initialized || rawText.isBlank()) return
+        scope.launch {
+            val clean = SpeakableText.speakable(rawText).ifBlank { rawText }
+            val tts = SystemTtsEngine(appCtx, settings)
+            try {
+                val pcm = tts.synthesize(clean, CancellationToken())
+                AudioPlayback().play(pcm, null, CancellationToken(), null)
+            } catch (t: Throwable) {
+                _state.update { it.copy(lastError = "TTS failed: ${t.message}") }
+            } finally {
+                tts.close()
+            }
         }
     }
 
