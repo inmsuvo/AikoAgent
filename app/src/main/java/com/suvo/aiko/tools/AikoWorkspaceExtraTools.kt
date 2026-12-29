@@ -14,6 +14,7 @@ import com.suvo.aiko.miniapps.MiniAppKv
 import com.suvo.aiko.telemetry.DeviceProfileReader
 import com.suvo.aiko.teams.Team
 import com.suvo.aiko.teams.TeamFiles
+import com.suvo.aiko.device.RootShell
 import com.suvo.aiko.terminal.AikoPtySession
 import org.json.JSONArray
 import org.json.JSONObject
@@ -32,6 +33,7 @@ object AikoWorkspaceExtraTools {
         registry.register(cacheCleanTool(ctx))
         registry.register(ptySendTool(ctx))
         registry.register(ptyReadTool())
+        registry.register(rootShellTool())
     }
 
     private fun kvSetTool(kv: MiniAppKv): Tool = object : Tool {
@@ -250,6 +252,34 @@ object AikoWorkspaceExtraTools {
                 tail.ifBlank { "(PTY buffer empty; running=${st.running}, pid=${st.pid})" },
                 J.obj("running", st.running, "pid", st.pid, "cwd", st.cwd)
             )
+        }
+    }
+
+    private fun rootShellTool(): Tool = object : Tool {
+        override fun spec(): ToolSpec = ToolSpec.builder("root_shell")
+            .description("Runs a command as root via su (Magisk / KernelSU / APatch) on rooted devices.")
+            .schema(
+                """{"type":"object","properties":{
+                    "command":{"type":"string","description":"Shell command to run as root"},
+                    "timeout_sec":{"type":"integer","description":"Timeout in seconds (default 30)"}
+                },"required":["command"]}"""
+            )
+            .risk(RiskLevel.HIGH)
+            .build()
+
+        override fun execute(inv: ToolInvocation): ToolResult {
+            val cmd = inv.str("command").trim()
+            if (cmd.isEmpty()) return ToolResult.fail("command is required")
+            val timeout = inv.num("timeout_sec", 30L).coerceIn(1L, 120L)
+            return try {
+                val res = RootShell.execBlocking(cmd, timeout)
+                val summary = "exit=${res.exitCode}
+${res.output}".trim()
+                if (res.timedOut) ToolResult.fail(summary)
+                else ToolResult.ok(summary.take(8000), J.obj("exitCode", res.exitCode))
+            } catch (t: Throwable) {
+                ToolResult.fail("Root shell unavailable: ${t.message}")
+            }
         }
     }
 }
