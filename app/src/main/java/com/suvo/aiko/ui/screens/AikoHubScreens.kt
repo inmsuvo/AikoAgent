@@ -439,6 +439,53 @@ fun AikoAutomateHubScreen() {
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        var teamName by remember { mutableStateOf("") }
+        var teamPurpose by remember { mutableStateOf("") }
+        var teamsTick by remember { mutableIntStateOf(0) }
+        val teams = remember(teamsTick) { AikoEngine.listTeams() }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Agent Teams (${teams.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                OutlinedTextField(
+                    value = teamName,
+                    onValueChange = { teamName = it },
+                    label = { Text("Team name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = teamPurpose,
+                    onValueChange = { teamPurpose = it },
+                    label = { Text("Purpose (optional)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Button(
+                    onClick = {
+                        if (teamName.isNotBlank()) {
+                            AikoEngine.createTeam(teamName, teamPurpose)
+                            teamName = ""
+                            teamPurpose = ""
+                            teamsTick++
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Create Team")
+                }
+                teams.take(5).forEach { t ->
+                    Text(
+                        text = "• ${t.name}" + if (t.purpose.isNotBlank()) " — ${t.purpose}" else "",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+        }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,

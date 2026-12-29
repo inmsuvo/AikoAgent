@@ -58,6 +58,11 @@ import com.suvo.aiko.codemode.CodeModeExecuteOptions
 import com.suvo.aiko.codemode.CodeModeOutputItem
 import com.suvo.aiko.codemode.CodeModeResult
 import com.suvo.aiko.codemode.CodeModeSandbox
+import com.suvo.aiko.miniapps.MiniAppKv
+import com.suvo.aiko.teams.Team
+import com.suvo.aiko.teams.TeamFiles
+import com.suvo.aiko.tools.AikoWorkspaceExtraTools
+import java.util.UUID
 import com.suvo.aiko.screen.DisplayNodeExtractor
 import com.suvo.aiko.screen.DisplayNodeTable
 import com.suvo.aiko.screen.TreeFormatter
@@ -129,6 +134,8 @@ object AikoEngine {
     private lateinit var connectorRepo: ConnectorRepo
     private lateinit var virtualDisplay: VirtualDisplayController
     private lateinit var codeSandbox: CodeModeSandbox
+    private lateinit var miniAppKv: MiniAppKv
+    private lateinit var teamFiles: TeamFiles
     @Volatile private var vdReader: ImageReader? = null
 
     @Volatile private var initialized = false
@@ -171,6 +178,9 @@ object AikoEngine {
             virtualDisplay = VirtualDisplayController.create(appCtx)
             codeSandbox = CodeModeSandbox()
             AikoCodeModeTools.registerAll(toolRegistry, codeSandbox)
+            miniAppKv = MiniAppKv(File(appCtx.filesDir, "aiko_kv.db"))
+            teamFiles = TeamFiles.under(appCtx.filesDir)
+            AikoWorkspaceExtraTools.registerAll(toolRegistry, miniAppKv, teamFiles)
             AikoAdvancedTools.registerAll(toolRegistry, appCtx, connectorRepo) { pkg ->
                 runBlocking { launchOnVirtualDisplaySync(pkg) }
             }
@@ -418,6 +428,23 @@ object AikoEngine {
             totalNodesCount = extracted.nodes.size,
             depthExceeded = extracted.depthExceeded
         )
+    }
+
+
+    fun listTeams(): List<Team> {
+        if (!initialized) return emptyList()
+        return teamFiles.listTeams()
+    }
+
+    fun createTeam(name: String, purpose: String): Team? {
+        if (!initialized || name.isBlank()) return null
+        val t = Team(
+            id = "team_" + UUID.randomUUID().toString().take(8),
+            name = name.trim(),
+            purpose = purpose.trim()
+        )
+        teamFiles.writeTeam(t)
+        return t
     }
 
     fun clearError() {

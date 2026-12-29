@@ -1,0 +1,134 @@
+package com.suvo.aiko.tools
+
+import com.suvo.aiko.core.tools.RiskLevel
+import com.suvo.aiko.core.tools.Tool
+import com.suvo.aiko.core.tools.ToolInvocation
+import com.suvo.aiko.core.tools.ToolRegistry
+import com.suvo.aiko.core.tools.ToolResult
+import com.suvo.aiko.core.tools.ToolSpec
+import com.suvo.aiko.miniapps.MiniAppKv
+import com.suvo.aiko.teams.Team
+import com.suvo.aiko.teams.TeamFiles
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.UUID
+
+object AikoWorkspaceExtraTools {
+
+    fun registerAll(registry: ToolRegistry, kv: MiniAppKv, teamFiles: TeamFiles) {
+        registry.register(kvSetTool(kv))
+        registry.register(kvGetTool(kv))
+        registry.register(kvListTool(kv))
+        registry.register(teamListTool(teamFiles))
+        registry.register(teamCreateTool(teamFiles))
+    }
+
+    private fun kvSetTool(kv: MiniAppKv): Tool = object : Tool {
+        override fun spec(): ToolSpec = ToolSpec.builder("kv_set")
+            .description("Stores a persistent key-value pair in Aiko's SQLite KV store.")
+            .schema(
+                """{"type":"object","properties":{
+                    "key":{"type":"string","description":"Key name"},
+                    "value":{"type":"string","description":"String value to store"}
+                },"required":["key","value"]}"""
+            )
+            .risk(RiskLevel.LOW)
+            .build()
+
+        override fun execute(inv: ToolInvocation): ToolResult {
+            val k = inv.str("key").trim()
+            val v = inv.str("value")
+            if (k.isEmpty()) return ToolResult.fail("key is required")
+            val ops = JSONArray().put(JSONObject().put("op", "set").put("k", k).put("v", v))
+            kv.apply(ops)
+            return ToolResult.ok("Saved KV '$k'", J.obj("key", k, "value", v))
+        }
+    }
+
+    private fun kvGetTool(kv: MiniAppKv): Tool = object : Tool {
+        override fun spec(): ToolSpec = ToolSpec.builder("kv_get")
+            .description("Reads a value by key from Aiko's SQLite KV store.")
+            .schema(
+                """{"type":"object","properties":{
+                    "key":{"type":"string","description":"Key name to read"}
+                },"required":["key"]}"""
+            )
+            .risk(RiskLevel.LOW)
+            .build()
+
+        override fun execute(inv: ToolInvocation): ToolResult {
+            val k = inv.str("key").trim()
+            if (k.isEmpty()) return ToolResult.fail("key is required")
+            val snap = kv.snapshot()
+            if (!snap.has(k)) return ToolResult.ok("Key '$k' not found.", J.obj("found", false))
+            val v = snap.optString(k, "")
+            return ToolResult.ok(v, J.obj("found", true, "key", k, "value", v))
+        }
+    }
+
+    private fun kvListTool(kv: MiniAppKv): Tool = object : Tool {
+        override fun spec(): ToolSpec = ToolSpec.builder("kv_list")
+            .description("Lists all keys and values stored in Aiko's SQLite KV store.")
+            .schema("""{"type":"object","properties":{}}""")
+            .risk(RiskLevel.LOW)
+            .build()
+
+        override fun execute(inv: ToolInvocation): ToolResult {
+            val snap = kv.snapshot()
+            val keys = snap.keys()
+            val sb = StringBuilder()
+            var count = 0
+            while (keys.hasNext()) {
+                val k = keys.next()
+                sb.append(k).append(" = ").append(snap.optString(k, "")).append("\n")
+                count++
+            }
+            return ToolResult.ok(sb.toString().trim().ifEmpty { "KV store is empty." }, J.obj("count", count, "data", snap))
+        }
+    }
+
+    private fun teamListTool(teamFiles: TeamFiles): Tool = object : Tool {
+        override fun spec(): ToolSpec = ToolSpec.builder("team_list")
+            .description("Lists all saved multi-agent teams in Aiko.")
+            .schema("""{"type":"object","properties":{}}""")
+            .risk(RiskLevel.LOW)
+            .build()
+
+        override fun execute(inv: ToolInvocation): ToolResult {
+            val teams = teamFiles.listTeams()
+            if (teams.isEmpty()) return ToolResult.ok("No agent teams created yet.", J.obj("count", 0))
+            val sb = StringBuilder()
+            val arr = JSONArray()
+            for (t in teams) {
+                sb.append("- ").append(t.name).append(" (id=").append(t.id).append(")")
+                if (t.purpose.isNotBlank()) sb.append(": ").append(t.purpose)
+                sb.append("\n")
+                arr.put(J.obj("id", t.id, "name", t.name, "purpose", t.purpose, "members", t.members.size))
+            }
+            return ToolResult.ok(sb.toString().trim(), J.obj("count", teams.size, "teams", arr))
+        }
+    }
+
+    private fun teamCreateTool(teamFiles: TeamFiles): Tool = object : Tool {
+        override fun spec(): ToolSpec = ToolSpec.builder("team_create")
+            .description("Creates and saves a new multi-agent team.")
+            .schema(
+                """{"type":"object","properties":{
+                    "name":{"type":"string","description":"Team display name"},
+                    "purpose":{"type":"string","description":"What this team works on"}
+                },"required":["name"]}"""
+            )
+            .risk(RiskLevel.LOW)
+            .build()
+
+        override fun execute(inv: ToolInvocation): ToolResult {
+            val name = inv.str("name").trim()
+            val purpose = inv.str("purpose").trim()
+            if (name.isEmpty()) return ToolResult.fail("name is required")
+            val id = "team_" + UUID.randomUUID().toString().take(8)
+            val team = Team(id = id, name = name, purpose = purpose)
+            teamFiles.writeTeam(team)
+            return ToolResult.ok("Created team '$name' ($id)", J.obj("id", id, "name", name, "purpose", purpose))
+        }
+    }
+}
