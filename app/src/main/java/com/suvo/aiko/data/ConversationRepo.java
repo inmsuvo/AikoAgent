@@ -141,6 +141,37 @@ public final class ConversationRepo {
         }
     }
 
+    public void replaceMessages(long conversationId, List<ChatMessage> messages) {
+        synchronized (parsed) {
+            parsed.remove(conversationId);
+        }
+        long now = System.currentTimeMillis();
+        SQLiteDatabase w = db.getWritableDatabase();
+        w.beginTransaction();
+        try {
+            w.delete("messages", "conversation_id = ?", new String[]{String.valueOf(conversationId)});
+            if (messages != null) {
+                for (ChatMessage m : messages) {
+                    ContentValues cv = new ContentValues();
+                    cv.put("conversation_id", conversationId);
+                    cv.put("role", m.role.wire);
+                    cv.put("body", m.toStorageJson().toString());
+                    cv.put("search_text", searchText(m));
+                    cv.put("task_id", "");
+                    cv.put("created_at", now);
+                    long id = w.insertOrThrow("messages", null, cv);
+                    m.localId = id;
+                }
+            }
+            ContentValues up = new ContentValues();
+            up.put("updated_at", now);
+            w.update("conversations", up, "id = ?", new String[]{String.valueOf(conversationId)});
+            w.setTransactionSuccessful();
+        } finally {
+            w.endTransaction();
+        }
+    }
+
     public long append(long conversationId, ChatMessage m, String taskId) {
         long now = System.currentTimeMillis();
         SQLiteDatabase w = db.getWritableDatabase();

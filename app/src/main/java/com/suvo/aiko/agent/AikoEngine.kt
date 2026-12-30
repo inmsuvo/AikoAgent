@@ -26,6 +26,8 @@ import com.suvo.aiko.core.tools.ToolExecutor
 import com.suvo.aiko.core.tools.ToolRegistry
 import com.suvo.aiko.core.tools.ToolResult
 import com.suvo.aiko.core.util.CancellationToken
+import com.suvo.aiko.conversation.AikoConversationDb
+import com.suvo.aiko.conversation.AikoTurnRecord
 import com.suvo.aiko.crash.AikoCrashBreadcrumbs
 import com.suvo.aiko.data.AuditLog
 import com.suvo.aiko.data.ConversationRepo
@@ -475,11 +477,118 @@ object AikoEngine {
         if (!initialized || _state.value.isRunning) return
         scope.launch {
             conversationRepo.delete(id)
+            runCatching { AikoConversationDb.get(appCtx).deleteConversation(id.toString()) }
             if (_state.value.activeConversationId == id) {
                 _state.update { it.copy(activeConversationId = -1L, messages = emptyList()) }
             }
             refreshAll()
         }
+    }
+
+    fun togglePinConversation(id: Long, pinned: Boolean) {
+        if (!initialized) return
+        scope.launch {
+            conversationRepo.setPinned(id, pinned)
+            runCatching { AikoConversationDb.get(appCtx).setPinned(id.toString(), pinned) }
+            refreshAll()
+        }
+    }
+
+    fun forkConversationAtTurn(turnIndex: Int, onDone: (Long?) -> Unit = {}) {
+        if (!initialized || _state.value.isRunning) {
+            onDone(null)
+            return
+        }
+        val sourceId = _state.value.activeConversationId
+        if (sourceId <= 0L) {
+            onDone(null)
+            return
+        }
+        scope.launch {
+            val sourceConv = conversationRepo.get(sourceId)
+            val sourceMsgs = conversationRepo.messages(sourceId, false).map { it.message }
+            if (sourceConv == null || turnIndex < 0 || turnIndex >= sourceMsgs.size) {
+                onDone(null)
+                return@launch
+            }
+            val branchDb = AikoConversationDb.get(appCtx)
+            branchDb.syncConversation(
+                conversationId = sourceId.toString(),
+                title = sourceConv.title.ifBlank { "Chat" },
+                messages = sourceMsgs
+            )
+            val slice = sourceMsgs.subList(0, turnIndex + 1)
+            val newTitle = "${sourceConv.title.ifBlank { "Chat" }} (branch)"
+            val newId = conversationRepo.create(newTitle, "aiko")
+            slice.forEach { msg -> conversationRepo.append(newId, msg, "") }
+            branchDb.forkFromTurn(sourceId.toString(), turnIndex, newId.toString())
+            val loaded = conversationRepo.messages(newId, false).map { it.message }
+            _state.update { it.copy(activeConversationId = newId, messages = loaded, lastError = null) }
+            refreshAll()
+            onDone(newId)
+        }
+    }
+
+    fun restoreCheckpoint(checkpointId: String, onDone: (Boolean) -> Unit = {}) {
+        if (!initialized || _state.value.isRunning) {
+            onDone(false)
+            return
+        }
+        val convId = _state.value.activeConversationId
+        if (convId <= 0L) {
+            onDone(false)
+            return
+        }
+        scope.launch {
+            val turns = AikoConversationDb.get(appCtx).restoreCheckpoint(checkpointId)
+            if (turns == null) {
+                onDone(false)
+                return@launch
+            }
+            val restored = turns.map { turnToChatMessage(it) }
+            conversationRepo.replaceMessages(convId, restored)
+            val loaded = conversationRepo.messages(convId, false).map { it.message }
+            _state.update { it.copy(messages = loaded, lastError = null) }
+            refreshAll()
+            onDone(true)
+        }
+    }
+
+    fun syncFromBackupDb(onDone: (Int) -> Unit = {}) {
+        if (!initialized) {
+            onDone(0)
+            return
+        }
+        scope.launch {
+            val branchDb = AikoConversationDb.get(appCtx)
+            val all = branchDb.listAll()
+            var imported = 0
+            all.forEach { summary ->
+                val existingId = summary.id.toLongOrNull()
+                if (existingId != null && conversationRepo.get(existingId) != null) {
+                    return@forEach
+                }
+                val turns = branchDb.getTurns(summary.id)
+                val newId = conversationRepo.create(summary.title.ifBlank { "Restored chat" }, "aiko")
+                if (summary.pinned) conversationRepo.setPinned(newId, true)
+                turns.forEach { t -> conversationRepo.append(newId, turnToChatMessage(t), "") }
+                imported++
+            }
+            refreshAll()
+            onDone(imported)
+        }
+    }
+
+    private fun turnToChatMessage(turn: AikoTurnRecord): ChatMessage {
+        val msg = when (turn.role.uppercase(Locale.US)) {
+            "USER" -> ChatMessage.user(turn.content)
+            "SYSTEM" -> ChatMessage.system(turn.content)
+            else -> ChatMessage.assistant(turn.content)
+        }
+        if (turn.reasoning.isNotBlank()) {
+            msg.reasoning = turn.reasoning
+        }
+        return msg
     }
 
     fun deleteMemory(id: Long) {

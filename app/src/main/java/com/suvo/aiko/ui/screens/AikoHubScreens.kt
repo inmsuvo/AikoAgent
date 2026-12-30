@@ -74,7 +74,11 @@ import com.suvo.aiko.data.AikoSettingsState
 import com.suvo.aiko.data.ThemeMode
 import com.suvo.aiko.notes.NoteKind
 import com.suvo.aiko.notes.NotesRepository
+import com.suvo.aiko.conversation.AikoConversationBackup
+import java.io.File
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun AikoControlHubScreen(onRequestNotifications: () -> Unit) {
@@ -1044,6 +1048,122 @@ fun AikoSettingsHubScreen(
                         WorkPower.setManual(enabled)
                     }
                 )
+            }
+        }
+
+        var backupFiles by remember { mutableStateOf<List<File>>(emptyList()) }
+        var backupStatus by remember { mutableStateOf("Ready to export or restore conversation ZIP archives.") }
+        var backupBusy by remember { mutableStateOf(false) }
+
+        LaunchedEffect(Unit) {
+            backupFiles = withContext(Dispatchers.IO) { AikoConversationBackup.listBackups(ctx) }
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Conversation Backup (${backupFiles.size})",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Button(
+                        enabled = !backupBusy,
+                        onClick = {
+                            backupBusy = true
+                            scope.launch {
+                                val res = withContext(Dispatchers.IO) { AikoConversationBackup.exportZip(ctx) }
+                                val list = withContext(Dispatchers.IO) { AikoConversationBackup.listBackups(ctx) }
+                                backupFiles = list
+                                backupStatus = res.fold(
+                                    onSuccess = { f -> "Exported ${f.name} (${f.length()} B)" },
+                                    onFailure = { e -> "Export failed: ${e.message ?: e.javaClass.simpleName}" }
+                                )
+                                backupBusy = false
+                            }
+                        }
+                    ) { Text("Export ZIP") }
+                }
+
+                Text(
+                    text = backupStatus,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                if (backupFiles.isNotEmpty()) {
+                    backupFiles.take(5).forEach { file ->
+                        HorizontalDivider()
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                Text(
+                                    text = file.name,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Text(
+                                    text = "${file.length()} B",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                TextButton(
+                                    enabled = !backupBusy,
+                                    onClick = {
+                                        backupBusy = true
+                                        scope.launch {
+                                            val info = withContext(Dispatchers.IO) {
+                                                AikoConversationBackup.inspectZip(file)
+                                            }
+                                            backupStatus = "${file.name}: ${info.message}"
+                                            backupBusy = false
+                                        }
+                                    }
+                                ) { Text("Inspect") }
+                                TextButton(
+                                    enabled = !backupBusy,
+                                    onClick = {
+                                        backupBusy = true
+                                        scope.launch {
+                                            val res = withContext(Dispatchers.IO) {
+                                                AikoConversationBackup.restoreZip(ctx, file)
+                                            }
+                                            res.fold(
+                                                onSuccess = { count ->
+                                                    AikoEngine.syncFromBackupDb { added ->
+                                                        scope.launch(Dispatchers.Main) {
+                                                            backupStatus = "Restored $count chats from ${file.name} ($added synced to Chat)"
+                                                            backupBusy = false
+                                                        }
+                                                    }
+                                                },
+                                                onFailure = { e ->
+                                                    backupStatus = "Restore failed: ${e.message ?: e.javaClass.simpleName}"
+                                                    backupBusy = false
+                                                }
+                                            )
+                                        }
+                                    }
+                                ) { Text("Restore") }
+                            }
+                        }
+                    }
+                }
             }
         }
 
