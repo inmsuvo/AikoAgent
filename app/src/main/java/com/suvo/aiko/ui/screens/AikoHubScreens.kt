@@ -66,6 +66,9 @@ import com.suvo.aiko.ui.components.AikoPetCard
 import com.suvo.aiko.miniapps.AikoMiniAppRuntimeCard
 import com.suvo.aiko.security.AikoVpnFirewallService
 import com.suvo.aiko.agent.AikoEngine
+import com.suvo.aiko.linux.AikoBridgeController
+import com.suvo.aiko.linux.AikoLinuxBootstrap
+import com.suvo.aiko.linux.AikoX11Manager
 import com.suvo.aiko.core.llm.ProviderConfig
 import com.suvo.aiko.crash.AikoCrashActivity
 import com.suvo.aiko.crash.AikoCrashHandler
@@ -636,6 +639,137 @@ fun AikoLabHubScreen() {
                     engine.workspaceFiles.take(25).forEach { entry ->
                         Text(entry, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
                     }
+                }
+            }
+        }
+
+        // Linux Rootfs, Go Bridge & X11 Card
+        var rootfsStatus by remember { mutableStateOf(AikoLinuxBootstrap.inspect(ctx)) }
+        var rootfsBusy by remember { mutableStateOf(false) }
+        var rootfsProgress by remember { mutableStateOf("") }
+        var bridgeStatus by remember { mutableStateOf<com.suvo.aiko.linux.BridgeStatus?>(null) }
+        var x11Status by remember { mutableStateOf<com.suvo.aiko.linux.X11SessionStatus?>(null) }
+        var linuxOpMsg by remember { mutableStateOf("") }
+
+        LaunchedEffect(Unit) {
+            bridgeStatus = AikoBridgeController.status(ctx)
+            x11Status = AikoX11Manager.inspect(ctx)
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "Linux Rootfs, Go Bridge & X11",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "Alpine: ${if (rootfsStatus.installed) "${rootfsStatus.release} (${rootfsStatus.arch}, ${rootfsStatus.fileCount} files)" else "Not installed (${rootfsStatus.arch})"}",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                if (rootfsProgress.isNotEmpty()) {
+                    Text(text = rootfsProgress, style = MaterialTheme.typography.bodySmall)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        enabled = !rootfsBusy,
+                        onClick = {
+                            rootfsBusy = true
+                            scope.launch {
+                                val res = AikoLinuxBootstrap.install(ctx) { msg ->
+                                    scope.launch(Dispatchers.Main) { rootfsProgress = msg }
+                                }
+                                res.onSuccess { st ->
+                                    rootfsStatus = st
+                                    linuxOpMsg = "Alpine ${st.release} installed (${st.fileCount} files)"
+                                }.onFailure { e ->
+                                    linuxOpMsg = "Install error: ${e.message}"
+                                }
+                                rootfsBusy = false
+                            }
+                        }
+                    ) { Text(if (rootfsBusy) "Installing..." else if (rootfsStatus.installed) "Reinstall Alpine" else "Install Alpine") }
+                    if (rootfsStatus.installed) {
+                        OutlinedButton(
+                            enabled = !rootfsBusy,
+                            onClick = {
+                                scope.launch {
+                                    AikoLinuxBootstrap.remove(ctx)
+                                    rootfsStatus = AikoLinuxBootstrap.inspect(ctx)
+                                    linuxOpMsg = "Alpine rootfs removed"
+                                }
+                            }
+                        ) { Text("Remove") }
+                    }
+                }
+
+                val bSt = bridgeStatus
+                Text(
+                    text = "Go Bridge: ${if (bSt?.running == true) "Running on :${bSt.port}" else if (bSt?.binaryExists == true) "Stopped (binary ready)" else "Stopped (binary built by CI)"}",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                if (bSt?.running == true) {
+                                    bridgeStatus = AikoBridgeController.stop(ctx)
+                                    linuxOpMsg = "Go bridge stopped"
+                                } else {
+                                    AikoBridgeController.start(ctx).onSuccess { st ->
+                                        bridgeStatus = st
+                                        linuxOpMsg = if (st.healthJson.isNotEmpty()) st.healthJson else "Go bridge started"
+                                    }.onFailure { e ->
+                                        linuxOpMsg = "Bridge error: ${e.message}"
+                                    }
+                                }
+                            }
+                        }
+                    ) { Text(if (bSt?.running == true) "Stop Bridge" else "Start Bridge") }
+                    OutlinedButton(
+                        onClick = {
+                            scope.launch {
+                                val st = AikoBridgeController.status(ctx)
+                                bridgeStatus = st
+                                linuxOpMsg = st.healthJson.ifEmpty { "Bridge running=${st.running}" }
+                            }
+                        }
+                    ) { Text("Health") }
+                }
+
+                val xSt = x11Status
+                Text(
+                    text = "X11 (${xSt?.display ?: ":0"}): running=${xSt?.processRunning == true}, socket=${xSt?.socketDetected == true}, tcp6000=${xSt?.tcp6000Listening == true}",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            scope.launch {
+                                if (xSt?.processRunning == true) {
+                                    x11Status = AikoX11Manager.stopSession(ctx)
+                                    linuxOpMsg = "X11 session stopped"
+                                } else {
+                                    AikoX11Manager.startSession(ctx).onSuccess { st ->
+                                        x11Status = st
+                                        linuxOpMsg = "X11 prepared (${st.display})"
+                                    }.onFailure { e ->
+                                        linuxOpMsg = "X11 error: ${e.message}"
+                                    }
+                                }
+                            }
+                        }
+                    ) { Text(if (xSt?.processRunning == true) "Stop X11" else "Start X11") }
+                }
+
+                if (linuxOpMsg.isNotEmpty()) {
+                    Text(text = linuxOpMsg, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
