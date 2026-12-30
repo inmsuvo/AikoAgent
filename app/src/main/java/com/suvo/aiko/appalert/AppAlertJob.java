@@ -19,7 +19,7 @@ public final class AppAlertJob extends JobService {
             } finally {
                 jobFinished(params, false);
             }
-        }, "yf-appalert-job").start();
+        }, "aiko-appalert-job").start();
         return true;
     }
 

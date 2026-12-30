@@ -35,7 +35,7 @@ public final class BeepMuter {
             if (muted.contains(s)) continue;
             if (s == AudioManager.STREAM_MUSIC && am.isMusicActive()) continue;
             // On a call the companion's voice plays on the media stream: never mute it then.
-            if (s == AudioManager.STREAM_MUSIC && CallService.active()) continue;
+            if (s == AudioManager.STREAM_MUSIC && com.suvo.aiko.voice.stt.CallAudio.active()) continue;
             try {
                 if (am.isStreamMute(s)) continue;
                 am.adjustStreamVolume(s, AudioManager.ADJUST_MUTE, 0);

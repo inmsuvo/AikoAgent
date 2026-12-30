@@ -17,7 +17,7 @@ public final class AppGraph {
 
     private AppGraph(Context ctx) {
         this.appContext = ctx.getApplicationContext();
-        this.settings = new Settings(this.appContext);
+        this.settings = Settings.get(this.appContext);
         this.workspace = new Workspace(this.appContext);
         this.saf = new SafAccess(this.appContext);
     }
