@@ -11,6 +11,7 @@ class AikoApp : Application() {
         AikoCrashHandler.install(this)
         if (AikoCrashHandler.isCrashProcess(this)) return
         AikoPrefs.init(this)
+        AppGraph.init(this)
         AikoEngine.init(this)
     }
 }

@@ -340,8 +340,11 @@ public final class WebSession {
             full.setContentDescription(ctx.getString(com.suvo.aiko.R.string.browser_open_full));
             full.setOnClickListener(v -> {
                 try {
-                    ctx.startActivity(new android.content.Intent(ctx, com.suvo.aiko.ui.BrowserActivity.class)
-                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+                    String u = view != null ? view.getUrl() : null;
+                    if (u != null && !u.isEmpty()) {
+                        ctx.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(u))
+                                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+                    }
                 } catch (RuntimeException ignored) {
                 }
             });

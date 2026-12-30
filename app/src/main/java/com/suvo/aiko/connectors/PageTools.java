@@ -95,7 +95,7 @@ public final class PageTools {
     /**
      * Numbers every interactive element of the page (also in open shadow roots) and returns them as
      * lines like {@code [12] button "Like"} — icon buttons get their aria-label / title / icon name.
-     * The numbers stay on the elements (data-yf) until the next list.
+     * The numbers stay on the elements (data-aiko) until the next list.
      */
     public static String elementsJs(int max, boolean all) {
         return "var MAX=" + max + ",ALL=" + all + ";"
@@ -120,15 +120,15 @@ public final class PageTools {
                 + "return ty==='checkbox'||ty==='radio'||ty==='file'||ty==='submit'||ty==='button'||ty==='range'?ty:'input:'+ty}"
                 + "if(r)return r;if(tg==='a')return 'link';if(tg==='select')return 'select';if(tg==='textarea')return 'textarea';"
                 + "if(e.isContentEditable)return 'editor';if(tg==='button')return 'button';return tg+'(clickable)'}"
-                + "document.querySelectorAll('[data-yf]').forEach(function(e){e.removeAttribute('data-yf')});"
+                + "document.querySelectorAll('[data-aiko]').forEach(function(e){e.removeAttribute('data-aiko')});"
                 + "var n=0,below=0,dlg=document.querySelector('dialog[open],[role=dialog],[role=alertdialog],[aria-modal=true]');"
-                + "window.__yfEls=[];"
+                + "window.__aikoEls=[];"
                 + "for(var i=0;i<els.length&&n<MAX;i++){var e=els[i];var r=e.getBoundingClientRect();if(r.width<3||r.height<3)continue;"
                 + "var st=getComputedStyle(e);if(st.visibility==='hidden'||st.display==='none'||Number(st.opacity)===0&&e.type!=='file')continue;"
                 + "var on=r.bottom>0&&r.top<vh&&r.right>0&&r.left<vw;if(!on&&!ALL){if(r.top>=vh&&r.top<vh*2.5)below++;continue}"
                 + "var parentHit=false;for(var p=e.parentElement;p&&!parentHit;p=p.parentElement)if(seen.has(p)&&p.tagName!=='LABEL'&&(p.innerText||'').trim()===(e.innerText||'').trim()&&(e.innerText||'').trim())parentHit=true;"
                 + "if(parentHit)continue;"
-                + "var id=window.__yfEls.length;window.__yfEls.push(e);e.setAttribute('data-yf',id);n++;"
+                + "var id=window.__aikoEls.length;window.__aikoEls.push(e);e.setAttribute('data-aiko',id);n++;"
                 + "var s='['+id+'] '+kind(e)+' \"'+lab(e)+'\"';"
                 + "if(e.tagName==='A'){var h=e.getAttribute('href')||'';if(h&&h.indexOf('javascript')!==0)s+=' -> '+h.slice(0,80)}"
                 + "if(e.disabled||e.getAttribute('aria-disabled')==='true')s+=' (disabled)';"
@@ -147,7 +147,7 @@ public final class PageTools {
 
     /** JS that finds element number {@code index} (from the last list), scrolls it into view and returns its centre. */
     public static String locateJs(int index) {
-        return "var e=(window.__yfEls||[])[" + index + "]||document.querySelector('[data-yf=\"" + index + "\"]');"
+        return "var e=(window.__aikoEls||[])[" + index + "]||document.querySelector('[data-aiko=\"" + index + "\"]');"
                 + "if(!e||!e.isConnected)return null;e.scrollIntoView({block:'center',inline:'center'});"
                 + "await new Promise(function(r){setTimeout(r,300)});var r=e.getBoundingClientRect();"
                 + "return {x:r.left+r.width/2,y:r.top+r.height/2,vw:window.innerWidth,"
@@ -156,7 +156,7 @@ public final class PageTools {
 
     /** Picks an option of a native &lt;select&gt; (by its text or value) and fires the page's change events. */
     public static String selectJs(int index, String option) {
-        return "var e=(window.__yfEls||[])[" + index + "]||document.querySelector('[data-yf=\"" + index + "\"]');"
+        return "var e=(window.__aikoEls||[])[" + index + "]||document.querySelector('[data-aiko=\"" + index + "\"]');"
                 + "if(!e)return 'ERROR: no element " + index + " (list elements again)';if(e.tagName!=='SELECT')return 'ERROR: element " + index
                 + " is not a dropdown (<select>); tap it and then tap the option instead';"
                 + "var want=" + JSONObject.quote(option == null ? "" : option) + ".trim().toLowerCase();var o=[].slice.call(e.options).find(function(o){"
@@ -168,7 +168,7 @@ public final class PageTools {
 
     /** Empties field number {@code index} (or the focused one) the way a user would, so typing replaces it. */
     public static String clearJs(int index) {
-        return "var e=" + (index >= 0 ? "(window.__yfEls||[])[" + index + "]" : "document.activeElement") + ";if(!e)return 'ERROR: no field';"
+        return "var e=" + (index >= 0 ? "(window.__aikoEls||[])[" + index + "]" : "document.activeElement") + ";if(!e)return 'ERROR: no field';"
                 + "e.focus();if('value' in e&&e.tagName!=='SELECT'){var p=e.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;"
                 + "var d=Object.getOwnPropertyDescriptor(p,'value');d.set.call(e,'');e.dispatchEvent(new Event('input',{bubbles:true}));}"
                 + "else if(e.isContentEditable){document.execCommand('selectAll');document.execCommand('delete');}return 'cleared';";
@@ -211,7 +211,7 @@ public final class PageTools {
      */
     public static String injectFilesJs(int index, JSONArray files) {
         // files: [{name, type, b64}]
-        return "var fs=" + files + ";var e=" + (index >= 0 ? "(window.__yfEls||[])[" + index + "]" : "null") + ";"
+        return "var fs=" + files + ";var e=" + (index >= 0 ? "(window.__aikoEls||[])[" + index + "]" : "null") + ";"
                 + "if(!e||e.type!=='file'){var all=[];(function w(r){r.querySelectorAll('*').forEach(function(x){if(x.shadowRoot)w(x.shadowRoot);"
                 + "if(x.tagName==='INPUT'&&x.type==='file')all.push(x)})})(document);var d=document.querySelector('dialog[open],[role=dialog]');"
                 + "e=(d&&all.find(function(x){return d.contains(x)}))||all[all.length-1]}"
