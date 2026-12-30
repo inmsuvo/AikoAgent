@@ -14,8 +14,8 @@ android {
         minSdk = 26
         // targetSdk 28 allows executing in-app Linux/CLI binaries on Android 10+.
         targetSdk = 28
-        versionCode = 22
-        versionName = "1.0.0-v21"
+        versionCode = 23
+        versionName = "1.0.0-v22"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
@@ -116,6 +116,7 @@ dependencies {
     implementation("com.sun.mail:android-activation:1.6.7")
     implementation("io.github.dokar3:quickjs-kt:1.1.3")
     implementation("com.github.mwiede:jsch:2.28.3")
+    implementation("com.google.zxing:core:3.5.3")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
