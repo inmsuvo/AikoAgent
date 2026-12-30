@@ -1920,7 +1920,7 @@ private fun InfoRow(label: String, value: String) {
     }
 }
 
-private fun openAppInfo(ctx: Context) {
+private fun openAppInfo(ctx: android.content.Context) {
     val intent = Intent(
         Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
         Uri.parse("package:${ctx.packageName}")
