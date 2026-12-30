@@ -67,6 +67,7 @@ import com.suvo.aiko.tools.AikoWorkspaceExtraTools
 import com.suvo.aiko.tools.AikoSystemTools
 import com.suvo.aiko.tools.AikoRuntimeExtraTools
 import com.suvo.aiko.tools.AikoLinuxTools
+import com.suvo.aiko.tools.AikoAdvancedSubsystemTools
 import java.util.UUID
 import com.suvo.aiko.screen.DisplayNodeExtractor
 import com.suvo.aiko.screen.DisplayNodeTable
@@ -189,6 +190,7 @@ object AikoEngine {
             AikoSystemTools.registerAll(toolRegistry, appCtx)
             AikoRuntimeExtraTools.registerAll(toolRegistry, appCtx, workspace)
             AikoLinuxTools.registerAll(toolRegistry, appCtx)
+            AikoAdvancedSubsystemTools.registerAll(toolRegistry, appCtx)
             AikoAdvancedTools.registerAll(toolRegistry, appCtx, connectorRepo) { pkg ->
                 runBlocking { launchOnVirtualDisplaySync(pkg) }
             }

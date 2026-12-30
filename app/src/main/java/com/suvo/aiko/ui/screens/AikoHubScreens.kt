@@ -69,6 +69,10 @@ import com.suvo.aiko.agent.AikoEngine
 import com.suvo.aiko.linux.AikoBridgeController
 import com.suvo.aiko.linux.AikoLinuxBootstrap
 import com.suvo.aiko.linux.AikoX11Manager
+import com.suvo.aiko.offline.AikoOfflineModelManager
+import com.suvo.aiko.offline.AikoOfflineVoiceCapture
+import com.suvo.aiko.remote.AikoRemoteViewController
+import com.suvo.aiko.xposed.AikoDynamicHookStore
 import com.suvo.aiko.core.llm.ProviderConfig
 import com.suvo.aiko.crash.AikoCrashActivity
 import com.suvo.aiko.crash.AikoCrashHandler
@@ -367,6 +371,44 @@ fun AikoControlHubScreen(onRequestNotifications: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+        }
+        // Xposed Dynamic Hooks & Remote View Card
+        val remoteState by AikoRemoteViewController.state.collectAsState()
+        var hookBundles by remember { mutableStateOf(AikoDynamicHookStore.listBundles(ctx)) }
+        var hookEventsCount by remember { mutableStateOf(AikoDynamicHookStore.recentEvents(ctx, 25).size) }
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "Xposed Dynamic Hooks & Remote View",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "DEX Hook Bundles: ${hookBundles.size} | Recent Events: $hookEventsCount",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Text(
+                    text = "Remote Ball: ${remoteState.mode.name} (Display ${remoteState.activeDisplayId}) — ${remoteState.statusText}",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { AikoRemoteViewController.toggleExpanded() }) {
+                        Text("Toggle Remote Ball")
+                    }
+                    OutlinedButton(onClick = {
+                        hookBundles = AikoDynamicHookStore.listBundles(ctx)
+                        hookEventsCount = AikoDynamicHookStore.recentEvents(ctx, 25).size
+                    }) {
+                        Text("Refresh Hooks")
+                    }
+                }
             }
         }
     }
@@ -1806,14 +1848,77 @@ private fun InfoRow(label: String, value: String) {
         Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(2.dp))
         Text(value, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
-    }
-}
+        // Offline AI & Voice Models Card
+        var offlineModels by remember { mutableStateOf(AikoOfflineModelManager.listStates(ctx)) }
+        var downloadingId by remember { mutableStateOf<String?>(null) }
+        var modelStatusMsg by remember { mutableStateOf("") }
+        val micGranted = remember { AikoOfflineVoiceCapture.hasMicPermission(ctx) }
+        val savedVoiceCount = remember(modelStatusMsg) { AikoOfflineVoiceCapture.listCaptures(ctx).size }
 
-private fun openAppInfo(ctx: android.content.Context) {
-    val intent = Intent(
-        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-        Uri.parse("package:${ctx.packageName}")
-    )
-    runCatching { ctx.startActivity(intent) }
-        .onFailure { Toast.makeText(ctx, "Cannot open App Info", Toast.LENGTH_SHORT).show() }
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "Offline AI & Voice Models",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "Mic Permission: ${if (micGranted) "Granted" else "Not granted"} | Saved 16kHz WAV Clips: $savedVoiceCount",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                offlineModels.forEach { st ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(st.spec.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                            Text(
+                                text = if (st.installed) "${st.spec.kind.name} • Installed (${st.sizeBytes / (1024 * 1024)} MB)" else "${st.spec.kind.name} • ~${st.spec.approxSizeMb} MB",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                        if (st.installed) {
+                            OutlinedButton(
+                                enabled = downloadingId == null,
+                                onClick = {
+                                    AikoOfflineModelManager.delete(ctx, st.spec.id)
+                                    offlineModels = AikoOfflineModelManager.listStates(ctx)
+                                    modelStatusMsg = "Deleted ${st.spec.name}"
+                                }
+                            ) { Text("Delete") }
+                        } else {
+                            Button(
+                                enabled = downloadingId == null,
+                                onClick = {
+                                    downloadingId = st.spec.id
+                                    modelStatusMsg = "Downloading ${st.spec.name}..."
+                                    scope.launch {
+                                        val res = AikoOfflineModelManager.download(ctx, st.spec.id)
+                                        res.onSuccess {
+                                            offlineModels = AikoOfflineModelManager.listStates(ctx)
+                                            modelStatusMsg = "Downloaded ${st.spec.name}"
+                                        }.onFailure { e ->
+                                            modelStatusMsg = "Error: ${e.message}"
+                                        }
+                                        downloadingId = null
+                                    }
+                                }
+                            ) { Text(if (downloadingId == st.spec.id) "..." else "Download") }
+                        }
+                    }
+                }
+                if (modelStatusMsg.isNotEmpty()) {
+                    Text(text = modelStatusMsg, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
 }
