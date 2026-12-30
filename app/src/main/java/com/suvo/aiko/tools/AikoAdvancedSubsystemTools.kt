@@ -38,13 +38,13 @@ object AikoAdvancedSubsystemTools {
             .risk(RiskLevel.HIGH)
             .build()
 
-        override fun run(inv: ToolInvocation): ToolResult {
+        override fun execute(inv: ToolInvocation): ToolResult {
             val action = inv.args.optString("action", "list").lowercase()
             val id = inv.args.optString("id", "").trim()
             return when (action) {
-                "enable" -> if (AikoDynamicHookStore.setEnabled(ctx, id, true)) ToolResult.ok("Enabled hook bundle $id") else ToolResult.err("Bundle not found: $id")
-                "disable" -> if (AikoDynamicHookStore.setEnabled(ctx, id, false)) ToolResult.ok("Disabled hook bundle $id") else ToolResult.err("Bundle not found: $id")
-                "remove" -> if (AikoDynamicHookStore.removeBundle(ctx, id)) ToolResult.ok("Removed hook bundle $id") else ToolResult.err("Bundle not found: $id")
+                "enable" -> if (AikoDynamicHookStore.setEnabled(ctx, id, true)) ToolResult.ok("Enabled hook bundle $id") else ToolResult.fail("Bundle not found: $id")
+                "disable" -> if (AikoDynamicHookStore.setEnabled(ctx, id, false)) ToolResult.ok("Disabled hook bundle $id") else ToolResult.fail("Bundle not found: $id")
+                "remove" -> if (AikoDynamicHookStore.removeBundle(ctx, id)) ToolResult.ok("Removed hook bundle $id") else ToolResult.fail("Bundle not found: $id")
                 "events" -> {
                     val events = AikoDynamicHookStore.recentEvents(ctx, 25)
                     ToolResult.ok("Recent hook events: ${events.size}")
@@ -77,7 +77,7 @@ object AikoAdvancedSubsystemTools {
             .risk(RiskLevel.LOW)
             .build()
 
-        override fun run(inv: ToolInvocation): ToolResult {
+        override fun execute(inv: ToolInvocation): ToolResult {
             when (inv.args.optString("action", "status").lowercase()) {
                 "hide" -> AikoRemoteViewController.setMode(FloatingBallMode.HIDDEN)
                 "collapse" -> AikoRemoteViewController.setMode(FloatingBallMode.COLLAPSED)
@@ -101,19 +101,19 @@ object AikoAdvancedSubsystemTools {
             .risk(RiskLevel.MEDIUM)
             .build()
 
-        override fun run(inv: ToolInvocation): ToolResult {
+        override fun execute(inv: ToolInvocation): ToolResult {
             val action = inv.args.optString("action", "list").lowercase()
             val id = inv.args.optString("model_id", "").trim()
             return when (action) {
                 "download" -> runBlocking { AikoOfflineModelManager.download(ctx, id) }.fold(
                     onSuccess = { st -> ToolResult.ok("Downloaded ${st.spec.name} (${st.sizeBytes} bytes)") },
-                    onFailure = { e -> ToolResult.err("Download failed: ${e.message}") }
+                    onFailure = { e -> ToolResult.fail("Download failed: ${e.message}") }
                 )
                 "sha256" -> runBlocking { AikoOfflineModelManager.sha256(ctx, id) }.fold(
                     onSuccess = { h -> ToolResult.ok("sha256=$h") },
-                    onFailure = { e -> ToolResult.err("Hash failed: ${e.message}") }
+                    onFailure = { e -> ToolResult.fail("Hash failed: ${e.message}") }
                 )
-                "delete" -> if (AikoOfflineModelManager.delete(ctx, id)) ToolResult.ok("Deleted $id") else ToolResult.err("Model not found: $id")
+                "delete" -> if (AikoOfflineModelManager.delete(ctx, id)) ToolResult.ok("Deleted $id") else ToolResult.fail("Model not found: $id")
                 else -> {
                     val arr = JSONArray()
                     for (st in AikoOfflineModelManager.listStates(ctx)) {
@@ -139,7 +139,7 @@ object AikoAdvancedSubsystemTools {
             .risk(RiskLevel.LOW)
             .build()
 
-        override fun run(inv: ToolInvocation): ToolResult {
+        override fun execute(inv: ToolInvocation): ToolResult {
             val perm = AikoOfflineVoiceCapture.hasMicPermission(ctx)
             val clips = AikoOfflineVoiceCapture.listCaptures(ctx)
             return ToolResult.ok("micPermission=$perm, savedWavClips=${clips.size}")

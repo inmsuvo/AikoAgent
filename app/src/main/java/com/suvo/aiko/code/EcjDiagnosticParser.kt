@@ -4,7 +4,7 @@ import java.io.File
 import java.io.IOException
 
 internal data class CompileDiagnostic(
-    val file: String,
+    val file: String?,
     val line: Int,
     val column: Int,
     val severity: Severity,

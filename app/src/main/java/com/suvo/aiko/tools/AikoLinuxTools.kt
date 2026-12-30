@@ -30,19 +30,19 @@ object AikoLinuxTools {
             .risk(RiskLevel.MEDIUM)
             .build()
 
-        override fun run(inv: ToolInvocation): ToolResult {
+        override fun execute(inv: ToolInvocation): ToolResult {
             val action = inv.args.optString("action", "status").lowercase()
             return when (action) {
                 "install" -> {
                     val res = runBlocking { AikoLinuxBootstrap.install(ctx) }
                     res.fold(
                         onSuccess = { st -> ToolResult.ok("Alpine ${st.release} (${st.arch}) installed at ${st.rootPath} (${st.fileCount} files)") },
-                        onFailure = { e -> ToolResult.err("Rootfs install failed: ${e.message}") }
+                        onFailure = { e -> ToolResult.fail("Rootfs install failed: ${e.message}") }
                     )
                 }
                 "remove" -> {
                     val ok = runBlocking { AikoLinuxBootstrap.remove(ctx) }
-                    if (ok) ToolResult.ok("Alpine rootfs removed") else ToolResult.err("Failed to remove rootfs")
+                    if (ok) ToolResult.ok("Alpine rootfs removed") else ToolResult.fail("Failed to remove rootfs")
                 }
                 else -> {
                     val st = AikoLinuxBootstrap.inspect(ctx)
@@ -64,12 +64,12 @@ object AikoLinuxTools {
             .risk(RiskLevel.HIGH)
             .build()
 
-        override fun run(inv: ToolInvocation): ToolResult {
+        override fun execute(inv: ToolInvocation): ToolResult {
             val action = inv.args.optString("action", "status").lowercase()
             return when (action) {
                 "start" -> runBlocking { AikoBridgeController.start(ctx) }.fold(
                     onSuccess = { st -> ToolResult.ok("Bridge running=${st.running} port=${st.port} health=${st.healthJson}") },
-                    onFailure = { e -> ToolResult.err("Bridge start failed: ${e.message}") }
+                    onFailure = { e -> ToolResult.fail("Bridge start failed: ${e.message}") }
                 )
                 "stop" -> {
                     val st = runBlocking { AikoBridgeController.stop(ctx) }
@@ -77,10 +77,10 @@ object AikoLinuxTools {
                 }
                 "exec" -> {
                     val cmd = inv.args.optString("command", "").trim()
-                    if (cmd.isEmpty()) return ToolResult.err("command is required")
+                    if (cmd.isEmpty()) return ToolResult.fail("command is required")
                     runBlocking { AikoBridgeController.execViaBridge(cmd) }.fold(
                         onSuccess = { json -> ToolResult.ok(json.toString()) },
-                        onFailure = { e -> ToolResult.err("Bridge exec failed: ${e.message}") }
+                        onFailure = { e -> ToolResult.fail("Bridge exec failed: ${e.message}") }
                     )
                 }
                 else -> {
@@ -100,12 +100,12 @@ object AikoLinuxTools {
             .risk(RiskLevel.MEDIUM)
             .build()
 
-        override fun run(inv: ToolInvocation): ToolResult {
+        override fun execute(inv: ToolInvocation): ToolResult {
             val action = inv.args.optString("action", "status").lowercase()
             return when (action) {
                 "start" -> runBlocking { AikoX11Manager.startSession(ctx) }.fold(
                     onSuccess = { st -> ToolResult.ok("X11 display=${st.display}, running=${st.processRunning}, socket=${st.socketDetected}, tcp6000=${st.tcp6000Listening}") },
-                    onFailure = { e -> ToolResult.err("X11 start failed: ${e.message}") }
+                    onFailure = { e -> ToolResult.fail("X11 start failed: ${e.message}") }
                 )
                 "stop" -> {
                     val st = runBlocking { AikoX11Manager.stopSession(ctx) }

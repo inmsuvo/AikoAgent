@@ -863,8 +863,7 @@ fun AikoLabHubScreen() {
                                 sshConnected = false
                                 scope.launch {
                                     withContext(Dispatchers.IO) { active?.close() }
-                                    sshOutput = (sshOutput + "
-[disconnected]").takeLast(4000)
+                                    sshOutput = (sshOutput + "\n[disconnected]").takeLast(4000)
                                 }
                             }
                         ) { Text("Disconnect") }
@@ -887,8 +886,7 @@ fun AikoLabHubScreen() {
                                     when (started) {
                                         is AikoSshStartResult.Started -> {
                                             sshConnected = true
-                                            sshOutput = "[connected to ${opts.username}@${opts.host}:${opts.port}]
-"
+                                            sshOutput = "[connected to ${opts.username}@${opts.host}:${opts.port}]\n"
                                             scope.launch {
                                                 backend.output.collect { bytes ->
                                                     val chunk = bytes.toString(Charsets.UTF_8)
@@ -958,15 +956,13 @@ fun AikoLabHubScreen() {
                         Button(
                             enabled = sshCmd.isNotBlank(),
                             onClick = {
-                                val line = sshCmd + "
-"
+                                val line = sshCmd + "\n"
                                 sshCmd = ""
                                 val active = sshBackend ?: return@Button
                                 scope.launch {
                                     val res = withContext(Dispatchers.IO) { active.send(line) }
                                     if (res is AikoSshSendResult.Failed) {
-                                        sshOutput = (sshOutput + "
-[send failed: ${res.failure.message}]").takeLast(4000)
+                                        sshOutput = (sshOutput + "\n[send failed: ${res.failure.message}]").takeLast(4000)
                                     }
                                 }
                             }
@@ -1768,6 +1764,79 @@ fun AikoSettingsHubScreen(
                 }
             }
         }
+
+        // Offline AI & Voice Models Card
+        var offlineModels by remember { mutableStateOf(AikoOfflineModelManager.listStates(ctx)) }
+        var downloadingId by remember { mutableStateOf<String?>(null) }
+        var modelStatusMsg by remember { mutableStateOf("") }
+        val micGranted = remember { AikoOfflineVoiceCapture.hasMicPermission(ctx) }
+        val savedVoiceCount = remember(modelStatusMsg) { AikoOfflineVoiceCapture.listCaptures(ctx).size }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "Offline AI & Voice Models",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "Mic Permission: ${if (micGranted) "Granted" else "Not granted"} | Saved 16kHz WAV Clips: $savedVoiceCount",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                offlineModels.forEach { st ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(st.spec.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                            Text(
+                                text = if (st.installed) "${st.spec.kind.name} • Installed (${st.sizeBytes / (1024 * 1024)} MB)" else "${st.spec.kind.name} • ~${st.spec.approxSizeMb} MB",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                        if (st.installed) {
+                            OutlinedButton(
+                                enabled = downloadingId == null,
+                                onClick = {
+                                    AikoOfflineModelManager.delete(ctx, st.spec.id)
+                                    offlineModels = AikoOfflineModelManager.listStates(ctx)
+                                    modelStatusMsg = "Deleted ${st.spec.name}"
+                                }
+                            ) { Text("Delete") }
+                        } else {
+                            Button(
+                                enabled = downloadingId == null,
+                                onClick = {
+                                    downloadingId = st.spec.id
+                                    modelStatusMsg = "Downloading ${st.spec.name}..."
+                                    scope.launch {
+                                        val res = AikoOfflineModelManager.download(ctx, st.spec.id)
+                                        res.onSuccess {
+                                            offlineModels = AikoOfflineModelManager.listStates(ctx)
+                                            modelStatusMsg = "Downloaded ${st.spec.name}"
+                                        }.onFailure { e ->
+                                            modelStatusMsg = "Error: ${e.message}"
+                                        }
+                                        downloadingId = null
+                                    }
+                                }
+                            ) { Text(if (downloadingId == st.spec.id) "..." else "Download") }
+                        }
+                    }
+                }
+                if (modelStatusMsg.isNotEmpty()) {
+                    Text(text = modelStatusMsg, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
     }
 
     if (showProviderDialog) {
@@ -1848,77 +1917,13 @@ private fun InfoRow(label: String, value: String) {
         Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(2.dp))
         Text(value, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
-        // Offline AI & Voice Models Card
-        var offlineModels by remember { mutableStateOf(AikoOfflineModelManager.listStates(ctx)) }
-        var downloadingId by remember { mutableStateOf<String?>(null) }
-        var modelStatusMsg by remember { mutableStateOf("") }
-        val micGranted = remember { AikoOfflineVoiceCapture.hasMicPermission(ctx) }
-        val savedVoiceCount = remember(modelStatusMsg) { AikoOfflineVoiceCapture.listCaptures(ctx).size }
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-        ) {
-            Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = "Offline AI & Voice Models",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    text = "Mic Permission: ${if (micGranted) "Granted" else "Not granted"} | Saved 16kHz WAV Clips: $savedVoiceCount",
-                    style = MaterialTheme.typography.bodySmall
-                )
-                offlineModels.forEach { st ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(st.spec.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                            Text(
-                                text = if (st.installed) "${st.spec.kind.name} • Installed (${st.sizeBytes / (1024 * 1024)} MB)" else "${st.spec.kind.name} • ~${st.spec.approxSizeMb} MB",
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                        if (st.installed) {
-                            OutlinedButton(
-                                enabled = downloadingId == null,
-                                onClick = {
-                                    AikoOfflineModelManager.delete(ctx, st.spec.id)
-                                    offlineModels = AikoOfflineModelManager.listStates(ctx)
-                                    modelStatusMsg = "Deleted ${st.spec.name}"
-                                }
-                            ) { Text("Delete") }
-                        } else {
-                            Button(
-                                enabled = downloadingId == null,
-                                onClick = {
-                                    downloadingId = st.spec.id
-                                    modelStatusMsg = "Downloading ${st.spec.name}..."
-                                    scope.launch {
-                                        val res = AikoOfflineModelManager.download(ctx, st.spec.id)
-                                        res.onSuccess {
-                                            offlineModels = AikoOfflineModelManager.listStates(ctx)
-                                            modelStatusMsg = "Downloaded ${st.spec.name}"
-                                        }.onFailure { e ->
-                                            modelStatusMsg = "Error: ${e.message}"
-                                        }
-                                        downloadingId = null
-                                    }
-                                }
-                            ) { Text(if (downloadingId == st.spec.id) "..." else "Download") }
-                        }
-                    }
-                }
-                if (modelStatusMsg.isNotEmpty()) {
-                    Text(text = modelStatusMsg, style = MaterialTheme.typography.bodySmall)
-                }
-            }
-        }
     }
+}
+
+private fun openAppInfo(ctx: Context) {
+    val intent = Intent(
+        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+        Uri.parse("package:${ctx.packageName}")
+    )
+    runCatching { ctx.startActivity(intent) }
 }

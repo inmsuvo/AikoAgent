@@ -273,8 +273,7 @@ object AikoWorkspaceExtraTools {
             val timeout = inv.num("timeout_sec", 30L).coerceIn(1L, 120L)
             return try {
                 val res = RootShell.execBlocking(cmd, timeout)
-                val summary = "exit=${res.exitCode}
-${res.output}".trim()
+                val summary = "exit=${res.exitCode}\n${res.output}".trim()
                 if (res.timedOut) ToolResult.fail(summary)
                 else ToolResult.ok(summary.take(8000), J.obj("exitCode", res.exitCode))
             } catch (t: Throwable) {
