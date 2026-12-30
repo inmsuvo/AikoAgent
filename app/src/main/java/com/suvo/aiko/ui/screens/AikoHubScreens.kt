@@ -80,6 +80,12 @@ import com.suvo.aiko.ssh.AikoSshOpenOptions
 import com.suvo.aiko.ssh.AikoSshSendResult
 import com.suvo.aiko.ssh.AikoSshStartResult
 import com.suvo.aiko.ssh.AikoSshTerminalBackend
+import com.suvo.aiko.netcap.AikoNetApps
+import com.suvo.aiko.netcap.AikoNetcapCert
+import com.suvo.aiko.skills.AikoAgentSkill
+import com.suvo.aiko.skills.AikoAgentSkillsManager
+import com.suvo.aiko.workspace.AikoProjectCheckpointSummary
+import com.suvo.aiko.workspace.AikoProjectCheckpoints
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -318,6 +324,46 @@ fun AikoControlHubScreen(onRequestNotifications: () -> Unit) {
                         fontFamily = FontFamily.Monospace
                     )
                 }
+            }
+        }
+
+        var netAppSummary by remember { mutableStateOf("Tap Refresh to scan installed apps & CA store") }
+        var netAppBusy by remember { mutableStateOf(false) }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Network Apps & CA Store", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    OutlinedButton(
+                        enabled = !netAppBusy,
+                        onClick = {
+                            netAppBusy = true
+                            scope.launch {
+                                val apps = AikoNetApps.all(ctx, refresh = true)
+                                val ca = withContext(Dispatchers.IO) { AikoNetcapCert.statusText(ctx) }
+                                val userApps = apps.count { !it.system }
+                                val sysApps = apps.count { it.system }
+                                netAppSummary = "$userApps user apps, $sysApps system apps • CA: $ca"
+                                netAppBusy = false
+                            }
+                        }
+                    ) { Text(if (netAppBusy) "Scanning..." else "Scan") }
+                }
+                Text(
+                    text = netAppSummary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
@@ -1051,6 +1097,184 @@ fun AikoAutomateHubScreen() {
                         TextButton(onClick = { AikoEngine.deleteMemory(mem.id) }) {
                             Text("Delete")
                         }
+                    }
+                }
+            }
+        }
+
+        val autoCtx = LocalContext.current
+        val autoScope = rememberCoroutineScope()
+        var localSkills by remember { mutableStateOf<List<AikoAgentSkill>>(emptyList()) }
+        var skillName by rememberSaveable { mutableStateOf("") }
+        var skillDesc by rememberSaveable { mutableStateOf("") }
+        var skillBody by rememberSaveable { mutableStateOf("") }
+        var projectSnaps by remember { mutableStateOf<List<AikoProjectCheckpointSummary>>(emptyList()) }
+        var snapLabel by rememberSaveable { mutableStateOf("") }
+        var snapStatus by remember { mutableStateOf("Snapshots copy workspace files locally for rollback.") }
+
+        LaunchedEffect(Unit) {
+            localSkills = withContext(Dispatchers.IO) { AikoAgentSkillsManager.list(autoCtx) }
+            projectSnaps = withContext(Dispatchers.IO) { AikoProjectCheckpoints.list(autoCtx, AikoEngine.workspaceRoot()) }
+        }
+
+        // Local Agent Skills Manager Card
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Agent Skills (${localSkills.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                OutlinedTextField(
+                    value = skillName,
+                    onValueChange = { skillName = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("Skill name") }
+                )
+                OutlinedTextField(
+                    value = skillDesc,
+                    onValueChange = { skillDesc = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("Description") }
+                )
+                OutlinedTextField(
+                    value = skillBody,
+                    onValueChange = { skillBody = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    maxLines = 4,
+                    label = { Text("Instructions (SKILL.md body)") }
+                )
+                Button(
+                    enabled = skillName.isNotBlank() && skillBody.isNotBlank(),
+                    onClick = {
+                        val n = skillName.trim()
+                        val d = skillDesc.trim()
+                        val b = skillBody.trim()
+                        autoScope.launch {
+                            val res = withContext(Dispatchers.IO) { AikoAgentSkillsManager.save(autoCtx, n, d, b) }
+                            localSkills = withContext(Dispatchers.IO) { AikoAgentSkillsManager.list(autoCtx) }
+                            if (res.isSuccess) {
+                                skillName = ""
+                                skillDesc = ""
+                                skillBody = ""
+                                Toast.makeText(autoCtx, "Saved skill", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
+                ) { Text("Save Skill") }
+
+                localSkills.forEach { sk ->
+                    HorizontalDivider()
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text(sk.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                            if (sk.description.isNotBlank()) {
+                                Text(sk.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        Switch(
+                            checked = sk.enabled,
+                            onCheckedChange = { on ->
+                                autoScope.launch {
+                                    withContext(Dispatchers.IO) { AikoAgentSkillsManager.setEnabled(autoCtx, sk.id, on) }
+                                    localSkills = withContext(Dispatchers.IO) { AikoAgentSkillsManager.list(autoCtx) }
+                                }
+                            }
+                        )
+                        TextButton(
+                            onClick = {
+                                autoScope.launch {
+                                    withContext(Dispatchers.IO) { AikoAgentSkillsManager.delete(autoCtx, sk.id) }
+                                    localSkills = withContext(Dispatchers.IO) { AikoAgentSkillsManager.list(autoCtx) }
+                                }
+                            }
+                        ) { Text("Delete") }
+                    }
+                }
+            }
+        }
+
+        // Workspace Project Checkpoints Card
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Project Checkpoints (${projectSnaps.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(snapStatus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = snapLabel,
+                        onValueChange = { snapLabel = it },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        placeholder = { Text("Snapshot label...") }
+                    )
+                    Button(
+                        onClick = {
+                            val dir = AikoEngine.workspaceRoot()
+                            if (dir == null) {
+                                snapStatus = "Workspace not initialized yet."
+                                return@Button
+                            }
+                            val lbl = snapLabel.trim()
+                            autoScope.launch {
+                                val res = withContext(Dispatchers.IO) { AikoProjectCheckpoints.create(autoCtx, dir, lbl) }
+                                projectSnaps = withContext(Dispatchers.IO) { AikoProjectCheckpoints.list(autoCtx, dir) }
+                                snapStatus = res.fold(
+                                    onSuccess = { s ->
+                                        snapLabel = ""
+                                        "Saved ${s.id} (${s.fileCount} files, ${s.totalBytes} B)"
+                                    },
+                                    onFailure = { e -> "Snapshot failed: ${e.message}" }
+                                )
+                            }
+                        }
+                    ) { Text("Snapshot") }
+                }
+
+                projectSnaps.take(6).forEach { snap ->
+                    HorizontalDivider()
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text(snap.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                            Text(
+                                text = "${snap.id} • ${snap.fileCount} files • ${snap.kind}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        TextButton(
+                            onClick = {
+                                autoScope.launch {
+                                    val res = withContext(Dispatchers.IO) { AikoProjectCheckpoints.restore(autoCtx, snap.id) }
+                                    projectSnaps = withContext(Dispatchers.IO) { AikoProjectCheckpoints.list(autoCtx, AikoEngine.workspaceRoot()) }
+                                    snapStatus = res.fold(
+                                        onSuccess = { r -> "Restored ${r.restoredCount} files (removed ${r.deletedCount})" },
+                                        onFailure = { e -> "Restore failed: ${e.message}" }
+                                    )
+                                }
+                            }
+                        ) { Text("Restore") }
                     }
                 }
             }

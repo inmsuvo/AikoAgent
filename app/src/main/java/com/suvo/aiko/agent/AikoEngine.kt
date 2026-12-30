@@ -65,6 +65,7 @@ import com.suvo.aiko.teams.Team
 import com.suvo.aiko.teams.TeamFiles
 import com.suvo.aiko.tools.AikoWorkspaceExtraTools
 import com.suvo.aiko.tools.AikoSystemTools
+import com.suvo.aiko.tools.AikoRuntimeExtraTools
 import java.util.UUID
 import com.suvo.aiko.screen.DisplayNodeExtractor
 import com.suvo.aiko.screen.DisplayNodeTable
@@ -185,6 +186,7 @@ object AikoEngine {
             teamFiles = TeamFiles.under(appCtx.filesDir)
             AikoWorkspaceExtraTools.registerAll(toolRegistry, appCtx, miniAppKv, teamFiles)
             AikoSystemTools.registerAll(toolRegistry, appCtx)
+            AikoRuntimeExtraTools.registerAll(toolRegistry, appCtx, workspace)
             AikoAdvancedTools.registerAll(toolRegistry, appCtx, connectorRepo) { pkg ->
                 runBlocking { launchOnVirtualDisplaySync(pkg) }
             }
@@ -244,6 +246,8 @@ object AikoEngine {
             }
         }
     }
+
+    fun workspaceRoot(): File? = if (initialized) workspace.root() else null
 
     fun requestShizukuPermission(): Boolean {
         if (!initialized) return false
