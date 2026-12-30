@@ -12,19 +12,18 @@ import java.util.regex.Pattern
 
 /** The IDE's syntax colors: the app theme's syntax tokens, so the editor follows the theme. */
 object CodeSyntaxColors {
-    private val c get() = com.suvo.aiko
-    val Keyword: Color get() = c.syntaxKeyword
-    val ControlKeyword: Color get() = c.syntaxControl
-    val Type: Color get() = c.syntaxType
-    val Function: Color get() = c.syntaxFunction
-    val String: Color get() = c.syntaxString
-    val Number: Color get() = c.syntaxNumber
-    val Comment: Color get() = c.syntaxComment
-    val Tag: Color get() = c.syntaxTag
-    val Attribute: Color get() = c.syntaxAttribute
-    val Property: Color get() = c.syntaxAttribute
-    val NumberLiteral: Color get() = c.syntaxNumber
-    val Default: Color get() = c.editorText
+    val Keyword: Color = Color(0xFF569CD6)
+    val ControlKeyword: Color = Color(0xFFC586C0)
+    val Type: Color = Color(0xFF4EC9B0)
+    val Function: Color = Color(0xFFDCDCAA)
+    val String: Color = Color(0xFFCE9178)
+    val Number: Color = Color(0xFFB5CEA8)
+    val Comment: Color = Color(0xFF6A9955)
+    val Tag: Color = Color(0xFF569CD6)
+    val Attribute: Color = Color(0xFF9CDCFE)
+    val Property: Color = Color(0xFF9CDCFE)
+    val NumberLiteral: Color = Color(0xFFB5CEA8)
+    val Default: Color = Color(0xFFD4D4D4)
 }
 
 class CodeSyntaxVisualTransformation(private val fileName: String) : VisualTransformation {

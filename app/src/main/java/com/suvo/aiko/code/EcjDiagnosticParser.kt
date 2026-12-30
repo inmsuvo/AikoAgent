@@ -3,6 +3,16 @@ package com.suvo.aiko.code
 import java.io.File
 import java.io.IOException
 
+internal data class CompileDiagnostic(
+    val file: String,
+    val line: Int,
+    val column: Int,
+    val severity: Severity,
+    val message: String,
+) {
+    enum class Severity { ERROR, WARNING }
+}
+
 internal object EcjDiagnosticParser {
     private val emacsHeader = Regex("""^(.+?):(\d+):\s+(error|warning):\s+(.+)$""", RegexOption.IGNORE_CASE)
     private val numberedHeader = Regex("""^\d+\.\s+(ERROR|WARNING)\s+in\s+(.+?)\s+\(at line (\d+)\)$""")

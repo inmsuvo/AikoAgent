@@ -115,26 +115,15 @@ object RunConfigManager {
 
     // ---- Run panel: the files may live on the server (server mode / a PC), read through the bridge there ----
 
-    private val filesAreRemote: Boolean get() = com.suvo.aiko
+    private val filesAreRemote: Boolean get() = false
 
     /** A text file's content, or null when it doesn't exist (or can't be read). */
     suspend fun readText(path: String): String? = withContext(Dispatchers.IO) {
-        if (filesAreRemote) {
-            com.suvo.aiko(path)
-        } else {
-            runCatching { File(path).takeIf { it.isFile }?.readText() }.getOrNull()
-        }
+        runCatching { File(path).takeIf { it.isFile }?.readText() }.getOrNull()
     }
 
     suspend fun writeText(path: String, text: String): Boolean = withContext(Dispatchers.IO) {
-        if (filesAreRemote) {
-            val parent = path.substringBeforeLast('/', "")
-            if (parent.isNotEmpty()) com.suvo.aiko(parent, isDir = true)
-            com.suvo.aiko(path, text, force = true) is
-                com.suvo.aiko
-        } else {
-            runCatching { File(path).apply { parentFile?.mkdirs() }.writeText(text) }.isSuccess
-        }
+        runCatching { File(path).apply { parentFile?.mkdirs() }.writeText(text) }.isSuccess
     }
 
     /** The project's commands for the Run panel ([PROJECT_FILE], else the IDE's old file). Null = the file is broken. */
@@ -147,7 +136,7 @@ object RunConfigManager {
         writeText("$projectPath/$PROJECT_FILE", encodeConfigurations(configs))
 
     private fun globalFile(context: android.content.Context) =
-        File(com.suvo.aiko(context), GLOBAL_FILE)
+        File(File(context.filesDir, "workspace"), GLOBAL_FILE)
 
     suspend fun loadGlobal(context: android.content.Context): List<RunConfiguration> = withContext(Dispatchers.IO) {
         val file = globalFile(context)
