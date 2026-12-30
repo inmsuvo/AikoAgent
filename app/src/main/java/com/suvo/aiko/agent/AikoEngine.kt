@@ -64,6 +64,7 @@ import com.suvo.aiko.miniapps.MiniAppKv
 import com.suvo.aiko.teams.Team
 import com.suvo.aiko.teams.TeamFiles
 import com.suvo.aiko.tools.AikoWorkspaceExtraTools
+import com.suvo.aiko.tools.AikoSystemTools
 import java.util.UUID
 import com.suvo.aiko.screen.DisplayNodeExtractor
 import com.suvo.aiko.screen.DisplayNodeTable
@@ -183,6 +184,7 @@ object AikoEngine {
             miniAppKv = MiniAppKv(File(appCtx.filesDir, "aiko_kv.db"))
             teamFiles = TeamFiles.under(appCtx.filesDir)
             AikoWorkspaceExtraTools.registerAll(toolRegistry, appCtx, miniAppKv, teamFiles)
+            AikoSystemTools.registerAll(toolRegistry, appCtx)
             AikoAdvancedTools.registerAll(toolRegistry, appCtx, connectorRepo) { pkg ->
                 runBlocking { launchOnVirtualDisplaySync(pkg) }
             }

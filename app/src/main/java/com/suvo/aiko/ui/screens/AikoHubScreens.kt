@@ -75,6 +75,11 @@ import com.suvo.aiko.data.ThemeMode
 import com.suvo.aiko.notes.NoteKind
 import com.suvo.aiko.notes.NotesRepository
 import com.suvo.aiko.conversation.AikoConversationBackup
+import com.suvo.aiko.ssh.AikoSshAuth
+import com.suvo.aiko.ssh.AikoSshOpenOptions
+import com.suvo.aiko.ssh.AikoSshSendResult
+import com.suvo.aiko.ssh.AikoSshStartResult
+import com.suvo.aiko.ssh.AikoSshTerminalBackend
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -585,6 +590,181 @@ fun AikoLabHubScreen() {
                     engine.workspaceFiles.take(25).forEach { entry ->
                         Text(entry, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
                     }
+                }
+            }
+        }
+
+        // SSH Remote Terminal Card
+        var sshHost by rememberSaveable { mutableStateOf("") }
+        var sshPort by rememberSaveable { mutableStateOf("22") }
+        var sshUser by rememberSaveable { mutableStateOf("") }
+        var sshPass by rememberSaveable { mutableStateOf("") }
+        var sshCmd by rememberSaveable { mutableStateOf("") }
+        var sshOutput by remember { mutableStateOf("Disconnected") }
+        var sshConnected by remember { mutableStateOf(false) }
+        var sshBusy by remember { mutableStateOf(false) }
+        var sshBackend by remember { mutableStateOf<AikoSshTerminalBackend?>(null) }
+
+        DisposableEffect(Unit) {
+            onDispose {
+                val active = sshBackend
+                sshBackend = null
+                if (active != null) {
+                    scope.launch(Dispatchers.IO) { active.close() }
+                }
+            }
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (sshConnected) "SSH Terminal (Connected)" else "SSH Remote Terminal",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    if (sshConnected) {
+                        OutlinedButton(
+                            onClick = {
+                                val active = sshBackend
+                                sshBackend = null
+                                sshConnected = false
+                                scope.launch {
+                                    withContext(Dispatchers.IO) { active?.close() }
+                                    sshOutput = (sshOutput + "
+[disconnected]").takeLast(4000)
+                                }
+                            }
+                        ) { Text("Disconnect") }
+                    } else {
+                        Button(
+                            enabled = !sshBusy && sshHost.isNotBlank() && sshUser.isNotBlank(),
+                            onClick = {
+                                sshBusy = true
+                                val portNum = sshPort.trim().toIntOrNull() ?: 22
+                                val opts = AikoSshOpenOptions(
+                                    host = sshHost.trim(),
+                                    port = portNum,
+                                    username = sshUser.trim(),
+                                    auth = AikoSshAuth.Password(sshPass)
+                                )
+                                val backend = AikoSshTerminalBackend(opts, scope)
+                                sshBackend = backend
+                                scope.launch {
+                                    val started = withContext(Dispatchers.IO) { backend.start() }
+                                    when (started) {
+                                        is AikoSshStartResult.Started -> {
+                                            sshConnected = true
+                                            sshOutput = "[connected to ${opts.username}@${opts.host}:${opts.port}]
+"
+                                            scope.launch {
+                                                backend.output.collect { bytes ->
+                                                    val chunk = bytes.toString(Charsets.UTF_8)
+                                                    sshOutput = (sshOutput + chunk).takeLast(4000)
+                                                }
+                                            }
+                                        }
+                                        is AikoSshStartResult.Failed -> {
+                                            sshConnected = false
+                                            sshBackend = null
+                                            sshOutput = "SSH error: ${started.failure.message ?: started.failure.javaClass.simpleName}"
+                                        }
+                                    }
+                                    sshBusy = false
+                                }
+                            }
+                        ) { Text(if (sshBusy) "Connecting..." else "Connect") }
+                    }
+                }
+
+                if (!sshConnected) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = sshHost,
+                            onValueChange = { sshHost = it },
+                            modifier = Modifier.weight(2f),
+                            singleLine = true,
+                            label = { Text("Host / IP") }
+                        )
+                        OutlinedTextField(
+                            value = sshPort,
+                            onValueChange = { sshPort = it },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true,
+                            label = { Text("Port") }
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = sshUser,
+                            onValueChange = { sshUser = it },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true,
+                            label = { Text("Username") }
+                        )
+                        OutlinedTextField(
+                            value = sshPass,
+                            onValueChange = { sshPass = it },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true,
+                            label = { Text("Password") }
+                        )
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedTextField(
+                            value = sshCmd,
+                            onValueChange = { sshCmd = it },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true,
+                            placeholder = { Text("Command (e.g. ls -la)") }
+                        )
+                        Button(
+                            enabled = sshCmd.isNotBlank(),
+                            onClick = {
+                                val line = sshCmd + "
+"
+                                sshCmd = ""
+                                val active = sshBackend ?: return@Button
+                                scope.launch {
+                                    val res = withContext(Dispatchers.IO) { active.send(line) }
+                                    if (res is AikoSshSendResult.Failed) {
+                                        sshOutput = (sshOutput + "
+[send failed: ${res.failure.message}]").takeLast(4000)
+                                    }
+                                }
+                            }
+                        ) { Text("Send") }
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 72.dp, max = 180.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                        .padding(10.dp)
+                ) {
+                    Text(
+                        text = sshOutput,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = FontFamily.Monospace
+                    )
                 }
             }
         }
